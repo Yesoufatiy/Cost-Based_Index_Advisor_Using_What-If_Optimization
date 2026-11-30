@@ -9,6 +9,7 @@ conn = psycopg2.connect(
     host="localhost", port=5432, dbname="tpch",
     user="postgres", password="postgres",
 )
+conn.autocommit = True        # a failed EXPLAIN won't block the next one
 cur = conn.cursor()
 
 # 1. every column in the database: {column_name: table_name}
@@ -18,6 +19,13 @@ cur.execute("""
     WHERE table_schema = 'public'
 """)
 COLUMN_TABLE = {col: table for col, table in cur.fetchall()}
+
+# row count of every table (for selectivity = matching rows / total rows)
+cur.execute("""
+    SELECT relname, reltuples FROM pg_class
+    WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace
+""")
+TABLE_ROWS = {name: rows for name, rows in cur.fetchall()}
 
 CONDITION_KEYS = {"Filter": "filter", "Index Cond": "filter", "Recheck Cond": "filter",
                   "Hash Cond": "join", "Merge Cond": "join", "Join Filter": "join"}
@@ -96,25 +104,80 @@ def analyze_condition(text):
     return [(r["col"], k, p) for r, k, p in zip(refs, kinds, preds)]
 
 
+def split_and(text):
+    """Split "((a = 1) AND (b < 2))" into ["(a = 1)", "(b < 2)"] at the top level."""
+    text = text.strip()
+    while text.startswith("(") and text.endswith(")"):      # remove outer brackets
+        depth = 0
+        for i, ch in enumerate(text):
+            depth += ch == "("
+            depth -= ch == ")"
+            if depth == 0 and i < len(text) - 1:
+                break
+        else:
+            text = text[1:-1].strip()
+            continue
+        break
+    parts, depth, start = [], 0, 0
+    for i, ch in enumerate(text):
+        depth += ch == "("
+        depth -= ch == ")"
+        if depth == 0 and text.startswith(" AND ", i):
+            parts.append(text[start:i])
+            start = i + 5
+    parts.append(text[start:])
+    return [p.strip() for p in parts]
+
+
+def selectivity(relation, alias, conditions):
+    """Ask PostgreSQL how many rows match these conditions, divided by all rows.
+    This is the reduction factor from class, estimated by PostgreSQL from pg_stats."""
+    sql = (f"EXPLAIN (FORMAT JSON) SELECT 1 FROM {relation} AS {alias} WHERE "
+           + " AND ".join(conditions))
+    cur.execute("SET max_parallel_workers_per_gather = 0")   # whole-table row estimate, not per worker
+    try:
+        cur.execute(sql)
+        rows = cur.fetchone()[0][0]["Plan"]["Plan Rows"]
+    except psycopg2.Error:
+        rows = None      # e.g. compared with a subquery result, which can't be run alone
+    cur.execute("RESET max_parallel_workers_per_gather")     # back to normal for the real queries
+    return None if rows is None else round(rows / max(TABLE_ROWS[relation], 1), 6)
+
+
+def filter_selectivities(node):
+    """For a scan node with a Filter: {column: selectivity of that column's conditions}."""
+    if "Relation Name" not in node or "Filter" not in node:
+        return {}
+    by_column = {}
+    for part in split_and(node["Filter"]):
+        cols = {c for c, kind, _ in analyze_condition(part) if kind == "filter"}
+        if len(cols) == 1:                      # a condition on exactly one column
+            by_column.setdefault(cols.pop(), []).append(part)
+    return {col: selectivity(node["Relation Name"], node["Alias"], parts)
+            for col, parts in by_column.items()}
+
+
 def walk(node, found):
+    sel = filter_selectivities(node)
     for key in CONDITION_KEYS:
         if key in node:
             for col, kind, pred in analyze_condition(node[key]):
                 if kind is not None:
-                    found.add((COLUMN_TABLE[col], col, kind, pred))
+                    s = sel.get(col) if kind == "filter" else None
+                    found.add((COLUMN_TABLE[col], col, kind, pred, "" if s is None else s))
     for key, clause in ORDER_KEYS.items():
         for item in node.get(key, []):
             # keep only plain columns like "orders.o_orderdate", skip sum(...)
             if re.fullmatch(r"(\w+\.)?\w+( DESC| ASC)?", item):
                 col = item.split()[0].split(".")[-1]
                 if col in COLUMN_TABLE:
-                    found.add((COLUMN_TABLE[col], col, clause, ""))
+                    found.add((COLUMN_TABLE[col], col, clause, "", ""))
     for child in node.get("Plans", []):
         walk(child, found)
 
 
 # 2. run every query and collect the columns
-rows = []        # (query, table, column, clause, predicate)
+rows = []        # (query, table, column, clause, predicate, selectivity)
 costs = []       # (query, baseline cost)
 
 for path in sorted(glob.glob("queries/q*.sql")):
@@ -127,18 +190,30 @@ for path in sorted(glob.glob("queries/q*.sql")):
 
     found = set()
     walk(plan, found)
-    for table, col, clause, pred in sorted(found):
-        rows.append((qname, table, col, clause, pred))
+
+    # one row per (table, column, clause, predicate). If any use of the column has an
+    # unknown selectivity, keep it unknown (""), otherwise keep the smallest one.
+    merged = {}
+    for table, col, clause, pred, sel in found:
+        key = (table, col, clause, pred)
+        if key not in merged:
+            merged[key] = sel
+        elif merged[key] == "" or sel == "":
+            merged[key] = ""
+        else:
+            merged[key] = min(merged[key], sel)
+    for key in sorted(merged):
+        rows.append((qname,) + key + (merged[key],))
     costs.append((qname, plan["Total Cost"]))
 
-    print(f"{qname}: cost {plan['Total Cost']:>16,.2f}   columns: {len(found)}")
+    print(f"{qname}: cost {plan['Total Cost']:>16,.2f}   columns: {len(merged)}")
 
 # 3. save the results
 os.makedirs("output", exist_ok=True)
 
 with open("output/workload_columns.csv", "w", newline="") as f:
     w = csv.writer(f)
-    w.writerow(["query", "table", "column", "clause", "predicate"])
+    w.writerow(["query", "table", "column", "clause", "predicate", "selectivity"])
     w.writerows(rows)
 
 with open("output/baseline_costs.csv", "w", newline="") as f:
