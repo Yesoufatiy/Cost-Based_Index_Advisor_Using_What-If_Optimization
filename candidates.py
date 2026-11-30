@@ -11,12 +11,14 @@ MAX_SELECTIVITY = 0.20   # skip filters that match more than 20% of the table
 
 # 1. read the stats from column_stats.py
 stats = {}
+table_rows = {}
 with open("output/column_stats.csv") as f:
     for row in csv.DictReader(f):
         stats[(row["table"], row["column"])] = {
             "pages": int(row["table_pages"]),
             "distinct": int(float(row["n_distinct"] or 0)),
         }
+        table_rows[row["table"]] = int(row["table_rows"])
 
 # 2. read the columns each query uses from find_columns.py
 usage = []
@@ -74,7 +76,20 @@ for (query, table), cols in filters.items():
     if selective_enough(combined):
         candidates[(table, tuple(ordered))].add(query)
 
-# 5. drop candidates that an existing index already covers.
+# 5. multi-column join candidates, e.g. lineitem (l_partkey, l_suppkey) for Q9 and Q20.
+#    Most distinct column first. Skipped if the first column is already unique
+#    (then the extra columns add nothing).
+with open("output/join_groups.csv") as f:
+    for row in csv.DictReader(f):
+        table, cols = row["table"], row["columns"].split()
+        if not all((table, c) in stats for c in cols) or not big_enough(table, cols[0]):
+            continue
+        cols = sorted(cols, key=lambda c: -distinct(table, c))[:MAX_COLUMNS]
+        if distinct(table, cols[0]) >= 0.99 * table_rows[table]:
+            continue
+        candidates[(table, tuple(cols))].add(row["query"])
+
+# 6. drop candidates that an existing index already covers.
 #    An index on (a, b) already works for "a" alone (leftmost prefix rule),
 #    so a candidate is covered if an existing index on the same table starts with its columns.
 conn = psycopg2.connect(host="localhost", port=5432, dbname="tpch",
@@ -105,7 +120,7 @@ for table, cols, ex_cols in covered:
     print(f"  {table} ({', '.join(cols)})  <- existing index on ({', '.join(ex_cols)})")
 print()
 
-# 6. save, most useful first
+# 7. save, most useful first
 result = sorted(candidates.items(), key=lambda item: (-len(item[1]), item[0]))
 
 with open("output/candidates.csv", "w", newline="") as f:

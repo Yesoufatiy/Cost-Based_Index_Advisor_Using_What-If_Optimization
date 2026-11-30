@@ -157,8 +157,21 @@ def filter_selectivities(node):
             for col, parts in by_column.items()}
 
 
-def walk(node, found):
+def walk(node, found, join_groups):
     sel = filter_selectivities(node)
+    # columns of one table (one alias) joined together in the same condition,
+    # e.g. (l_partkey = ps_partkey) AND (l_suppkey = ps_suppkey) -> lineitem (l_partkey, l_suppkey)
+    for key in CONDITION_KEYS:
+        if key in node:
+            by_alias = {}
+            for part in split_and(node[key]):
+                refs = column_refs(part)
+                for (col, kind, _), ref in zip(analyze_condition(part), refs):
+                    if kind == "join":
+                        by_alias.setdefault((COLUMN_TABLE[col], ref["alias"]), set()).add(col)
+            for (table, _), cols in by_alias.items():
+                if len(cols) >= 2:
+                    join_groups.add((table, tuple(sorted(cols))))
     for key in CONDITION_KEYS:
         if key in node:
             for col, kind, pred in analyze_condition(node[key]):
@@ -173,12 +186,13 @@ def walk(node, found):
                 if col in COLUMN_TABLE:
                     found.add((COLUMN_TABLE[col], col, clause, "", ""))
     for child in node.get("Plans", []):
-        walk(child, found)
+        walk(child, found, join_groups)
 
 
 # 2. run every query and collect the columns
 rows = []        # (query, table, column, clause, predicate, selectivity)
 costs = []       # (query, baseline cost)
+groups = []      # (query, table, "col1 col2")  multi-column joins
 
 for path in sorted(glob.glob("queries/q*.sql")):
     qname = os.path.basename(path).replace(".sql", "")   # "q01"
@@ -189,7 +203,10 @@ for path in sorted(glob.glob("queries/q*.sql")):
     plan = cur.fetchone()[0][0]["Plan"]
 
     found = set()
-    walk(plan, found)
+    join_groups = set()
+    walk(plan, found, join_groups)
+    for table, cols in sorted(join_groups):
+        groups.append((qname, table, " ".join(cols)))
 
     # one row per (table, column, clause, predicate). If any use of the column has an
     # unknown selectivity, keep it unknown (""), otherwise keep the smallest one.
@@ -221,7 +238,13 @@ with open("output/baseline_costs.csv", "w", newline="") as f:
     w.writerow(["query", "baseline_cost"])
     w.writerows(costs)
 
+with open("output/join_groups.csv", "w", newline="") as f:
+    w = csv.writer(f)
+    w.writerow(["query", "table", "columns"])
+    w.writerows(groups)
+
 print(f"\nSaved {len(rows)} rows to output/workload_columns.csv")
+print(f"Saved {len(groups)} multi-column joins to output/join_groups.csv")
 print("Saved baseline costs to output/baseline_costs.csv")
 
 conn.close()
