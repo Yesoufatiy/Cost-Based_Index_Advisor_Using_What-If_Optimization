@@ -3,10 +3,10 @@ lineitem,l_orderkey,10,q03 q04 q05 q07 q08 q09 q10 q12 q18 q21,CREATE INDEX ON l
 orders,o_orderkey,10,q03 q04 q05 q07 q08 q09 q10 q12 q18 q21,CREATE INDEX ON orders (o_orderkey)
 supplier,s_suppkey,9,q02 q05 q07 q08 q09 q11 q15 q20 q21,CREATE INDEX ON supplier (s_suppkey)
 customer,c_custkey,8,q03 q05 q07 q08 q10 q13 q18 q22,CREATE INDEX ON customer (c_custkey)
-lineitem,l_shipdate,8,q01 q03 q06 q07 q12 q14 q15 q20,CREATE INDEX ON lineitem (l_shipdate)
 orders,o_custkey,8,q03 q05 q07 q08 q10 q13 q18 q22,CREATE INDEX ON orders (o_custkey)
 part,p_partkey,8,q02 q08 q09 q14 q16 q17 q19 q20,CREATE INDEX ON part (p_partkey)
 supplier,s_nationkey,8,q02 q05 q07 q08 q09 q11 q20 q21,CREATE INDEX ON supplier (s_nationkey)
+lineitem,l_shipdate,7,q01 q03 q06 q07 q14 q15 q20,CREATE INDEX ON lineitem (l_shipdate)
 lineitem,l_partkey,6,q08 q09 q14 q17 q19 q20,CREATE INDEX ON lineitem (l_partkey)
 lineitem,l_suppkey,6,q05 q07 q08 q09 q20 q21,CREATE INDEX ON lineitem (l_suppkey)
 orders,o_orderdate,5,q03 q04 q05 q08 q10,CREATE INDEX ON orders (o_orderdate)
@@ -14,29 +14,15 @@ customer,c_nationkey,4,q05 q07 q08 q10,CREATE INDEX ON customer (c_nationkey)
 lineitem,l_quantity,4,q06 q17 q18 q19,CREATE INDEX ON lineitem (l_quantity)
 partsupp,ps_partkey,4,q02 q09 q16 q20,CREATE INDEX ON partsupp (ps_partkey)
 partsupp,ps_suppkey,4,q02 q09 q11 q20,CREATE INDEX ON partsupp (ps_suppkey)
-lineitem,l_commitdate,3,q04 q12 q21,CREATE INDEX ON lineitem (l_commitdate)
-lineitem,l_receiptdate,3,q04 q12 q21,CREATE INDEX ON lineitem (l_receiptdate)
-part,p_brand,3,q16 q17 q19,CREATE INDEX ON part (p_brand)
 part,p_size,3,q02 q16 q19,CREATE INDEX ON part (p_size)
-part,p_type,3,q02 q08 q16,CREATE INDEX ON part (p_type)
-lineitem,l_receiptdate l_commitdate,2,q04 q21,"CREATE INDEX ON lineitem (l_receiptdate, l_commitdate)"
+part,p_brand,2,q17 q19,CREATE INDEX ON part (p_brand)
 part,p_container,2,q17 q19,CREATE INDEX ON part (p_container)
-part,p_name,2,q09 q20,CREATE INDEX ON part (p_name)
 partsupp,ps_availqty,2,q11 q20,CREATE INDEX ON partsupp (ps_availqty)
-partsupp,ps_supplycost,2,q02 q11,CREATE INDEX ON partsupp (ps_supplycost)
 customer,c_acctbal,1,q22,CREATE INDEX ON customer (c_acctbal)
-customer,c_phone,1,q22,CREATE INDEX ON customer (c_phone)
-customer,c_phone c_acctbal,1,q22,"CREATE INDEX ON customer (c_phone, c_acctbal)"
 lineitem,l_discount,1,q06,CREATE INDEX ON lineitem (l_discount)
-lineitem,l_partkey l_suppkey l_shipdate,1,q20,"CREATE INDEX ON lineitem (l_partkey, l_suppkey, l_shipdate)"
-lineitem,l_quantity l_shipmode l_shipinstruct,1,q19,"CREATE INDEX ON lineitem (l_quantity, l_shipmode, l_shipinstruct)"
-lineitem,l_receiptdate l_shipdate l_commitdate,1,q12,"CREATE INDEX ON lineitem (l_receiptdate, l_shipdate, l_commitdate)"
-lineitem,l_shipdate l_quantity l_discount,1,q06,"CREATE INDEX ON lineitem (l_shipdate, l_quantity, l_discount)"
-orders,o_comment,1,q13,CREATE INDEX ON orders (o_comment)
-part,p_partkey p_container p_brand,1,q17,"CREATE INDEX ON part (p_partkey, p_container, p_brand)"
-part,p_partkey p_type p_size,1,q02,"CREATE INDEX ON part (p_partkey, p_type, p_size)"
-part,p_size p_container p_brand,1,q19,"CREATE INDEX ON part (p_size, p_container, p_brand)"
-part,p_type p_size p_brand,1,q16,"CREATE INDEX ON part (p_type, p_size, p_brand)"
-partsupp,ps_partkey ps_suppkey ps_availqty,1,q20,"CREATE INDEX ON partsupp (ps_partkey, ps_suppkey, ps_availqty)"
-partsupp,ps_supplycost ps_availqty,1,q11,"CREATE INDEX ON partsupp (ps_supplycost, ps_availqty)"
-supplier,s_comment,1,q16,CREATE INDEX ON supplier (s_comment)
+lineitem,l_receiptdate,1,q12,CREATE INDEX ON lineitem (l_receiptdate)
+lineitem,l_shipmode l_receiptdate,1,q12,"CREATE INDEX ON lineitem (l_shipmode, l_receiptdate)"
+lineitem,l_shipmode l_shipinstruct l_quantity,1,q19,"CREATE INDEX ON lineitem (l_shipmode, l_shipinstruct, l_quantity)"
+part,p_container p_brand,1,q17,"CREATE INDEX ON part (p_container, p_brand)"
+part,p_container p_brand p_size,1,q19,"CREATE INDEX ON part (p_container, p_brand, p_size)"
+part,p_type,1,q08,CREATE INDEX ON part (p_type)

@@ -19,36 +19,83 @@ cur.execute("""
 """)
 COLUMN_TABLE = {col: table for col, table in cur.fetchall()}
 
-CLAUSE = {"Filter": "filter", "Index Cond": "filter", "Recheck Cond": "filter",
-          "Hash Cond": "join", "Merge Cond": "join", "Join Filter": "join",
-          "Sort Key": "sort", "Group Key": "group"}
+CONDITION_KEYS = {"Filter": "filter", "Index Cond": "filter", "Recheck Cond": "filter",
+                  "Hash Cond": "join", "Merge Cond": "join", "Join Filter": "join"}
+ORDER_KEYS = {"Sort Key": "sort", "Group Key": "group"}
+
+# operators as PostgreSQL prints them:  ~~ is LIKE,  !~~ is NOT LIKE
+OP = r"(<=|>=|<>|=|<|>|!~~|~~)"
+# between a column and its operator there can be ")" and a cast like "::text"
+GAP = r"[\s()]*(?:::[a-z ]+(?:\[\])?)?[\s()]*"
 
 
-def columns_in(text):
-    """Return the real column names that appear in a condition string."""
-    words = re.findall(r"\w+", text)
-    return [w for w in words if w in COLUMN_TABLE]
+def column_refs(text):
+    """Find every real column in a condition, with where it sits in the text."""
+    refs = []
+    for m in re.finditer(r"\b(?:(\w+)\.)?(\w+)\b", text):
+        alias, col = m.group(1), m.group(2)
+        inside_quotes = text[:m.start()].count("'") % 2 == 1
+        if col in COLUMN_TABLE and not inside_quotes:
+            refs.append({"col": col,
+                         "alias": alias or COLUMN_TABLE[col],   # l1, l2, n1 ... or the table name
+                         "start": m.start(), "end": m.end()})
+    return refs
+
+
+def analyze_condition(text):
+    """Return (column, kind, predicate) for each column.
+    kind is 'filter', 'join', or None (an index can't help).
+    predicate is 'eq' (=, IN) or 'range' (<, >, <=, >=) for filters."""
+    refs = column_refs(text)
+    kinds = [None] * len(refs)
+    preds = [""] * len(refs)
+    decided = [False] * len(refs)
+
+    # a) column compared with another column:  colA <op> colB
+    for i in range(len(refs) - 1):
+        a, b = refs[i], refs[i + 1]
+        m = re.fullmatch(GAP + OP + GAP, text[a["end"]:b["start"]])
+        if m:
+            same_row = a["alias"] == b["alias"]     # e.g. l_commitdate < l_receiptdate
+            kind = "join" if (m.group(1) == "=" and not same_row) else None
+            kinds[i] = kinds[i + 1] = kind
+            decided[i] = decided[i + 1] = True
+
+    # b) column compared with a value or a subquery:  col <op> something
+    for i, r in enumerate(refs):
+        if decided[i]:
+            continue
+        m = re.match(GAP + OP, text[r["end"]:])
+        if m is None:
+            kinds[i] = None        # column inside a function, e.g. substring(c_phone ...)
+        elif m.group(1) in ("<>", "~~", "!~~"):
+            kinds[i] = None        # <>, LIKE, NOT LIKE: a normal index can't help
+        else:
+            kinds[i] = "filter"    # =, <, >, <=, >=, = ANY (IN list)
+            preds[i] = "eq" if m.group(1) == "=" else "range"
+
+    return [(r["col"], k, p) for r, k, p in zip(refs, kinds, preds)]
 
 
 def walk(node, found):
-    for key, clause in CLAUSE.items():
-        if key not in node:
-            continue
-        value = node[key]
-        if isinstance(value, list):            # Sort Key / Group Key
-            for item in value:
-                if re.fullmatch(r"(\w+\.)?\w+( DESC| ASC)?", item):
-                    for col in columns_in(item):
-                        found.add((COLUMN_TABLE[col], col, clause))
-        else:                                  # Filter / Hash Cond / ...
-            for col in columns_in(value):
-                found.add((COLUMN_TABLE[col], col, clause))
+    for key in CONDITION_KEYS:
+        if key in node:
+            for col, kind, pred in analyze_condition(node[key]):
+                if kind is not None:
+                    found.add((COLUMN_TABLE[col], col, kind, pred))
+    for key, clause in ORDER_KEYS.items():
+        for item in node.get(key, []):
+            # keep only plain columns like "orders.o_orderdate", skip sum(...)
+            if re.fullmatch(r"(\w+\.)?\w+( DESC| ASC)?", item):
+                col = item.split()[0].split(".")[-1]
+                if col in COLUMN_TABLE:
+                    found.add((COLUMN_TABLE[col], col, clause, ""))
     for child in node.get("Plans", []):
         walk(child, found)
 
 
 # 2. run every query and collect the columns
-rows = []        # (query, table, column, clause)
+rows = []        # (query, table, column, clause, predicate)
 costs = []       # (query, baseline cost)
 
 for path in sorted(glob.glob("queries/q*.sql")):
@@ -61,8 +108,8 @@ for path in sorted(glob.glob("queries/q*.sql")):
 
     found = set()
     walk(plan, found)
-    for table, col, clause in sorted(found):
-        rows.append((qname, table, col, clause))
+    for table, col, clause, pred in sorted(found):
+        rows.append((qname, table, col, clause, pred))
     costs.append((qname, plan["Total Cost"]))
 
     print(f"{qname}: cost {plan['Total Cost']:>16,.2f}   columns: {len(found)}")
@@ -72,7 +119,7 @@ os.makedirs("output", exist_ok=True)
 
 with open("output/workload_columns.csv", "w", newline="") as f:
     w = csv.writer(f)
-    w.writerow(["query", "table", "column", "clause"])
+    w.writerow(["query", "table", "column", "clause", "predicate"])
     w.writerows(rows)
 
 with open("output/baseline_costs.csv", "w", newline="") as f:
