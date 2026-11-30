@@ -11,13 +11,12 @@ lineitem,l_partkey,6,q08 q09 q14 q17 q19 q20,CREATE INDEX ON lineitem (l_partkey
 lineitem,l_suppkey,6,q05 q07 q08 q09 q20 q21,CREATE INDEX ON lineitem (l_suppkey)
 orders,o_orderdate,5,q03 q04 q05 q08 q10,CREATE INDEX ON orders (o_orderdate)
 customer,c_nationkey,4,q05 q07 q08 q10,CREATE INDEX ON customer (c_nationkey)
-lineitem,l_quantity,4,q06 q17 q18 q19,CREATE INDEX ON lineitem (l_quantity)
 partsupp,ps_partkey,4,q02 q09 q16 q20,CREATE INDEX ON partsupp (ps_partkey)
 partsupp,ps_suppkey,4,q02 q09 q11 q20,CREATE INDEX ON partsupp (ps_suppkey)
+lineitem,l_quantity,3,q06 q17 q19,CREATE INDEX ON lineitem (l_quantity)
 part,p_size,3,q02 q16 q19,CREATE INDEX ON part (p_size)
 part,p_brand,2,q17 q19,CREATE INDEX ON part (p_brand)
 part,p_container,2,q17 q19,CREATE INDEX ON part (p_container)
-partsupp,ps_availqty,2,q11 q20,CREATE INDEX ON partsupp (ps_availqty)
 customer,c_acctbal,1,q22,CREATE INDEX ON customer (c_acctbal)
 lineitem,l_discount,1,q06,CREATE INDEX ON lineitem (l_discount)
 lineitem,l_receiptdate,1,q12,CREATE INDEX ON lineitem (l_receiptdate)
@@ -26,3 +25,4 @@ lineitem,l_shipmode l_shipinstruct l_quantity,1,q19,"CREATE INDEX ON lineitem (l
 part,p_container p_brand,1,q17,"CREATE INDEX ON part (p_container, p_brand)"
 part,p_container p_brand p_size,1,q19,"CREATE INDEX ON part (p_container, p_brand, p_size)"
 part,p_type,1,q08,CREATE INDEX ON part (p_type)
+partsupp,ps_availqty,1,q20,CREATE INDEX ON partsupp (ps_availqty)

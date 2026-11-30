@@ -42,6 +42,21 @@ def column_refs(text):
     return refs
 
 
+def inside_function(text, pos):
+    """True if position pos is inside a function call like sum(...) or substring(...)."""
+    depth = 0
+    for i in range(pos - 1, -1, -1):
+        if text[i] == ")":
+            depth += 1
+        elif text[i] == "(":
+            if depth == 0:
+                if re.search(r"\w$", text[:i]):   # a name right before "(" = function call
+                    return True
+            else:
+                depth -= 1
+    return False
+
+
 def analyze_condition(text):
     """Return (column, kind, predicate) for each column.
     kind is 'filter', 'join', or None (an index can't help).
@@ -65,11 +80,15 @@ def analyze_condition(text):
     for i, r in enumerate(refs):
         if decided[i]:
             continue
-        m = re.match(GAP + OP, text[r["end"]:])
-        if m is None:
-            kinds[i] = None        # column inside a function, e.g. substring(c_phone ...)
+        m = re.match(GAP + OP + r"\s*", text[r["end"]:])
+        if inside_function(text, r["start"]):
+            kinds[i] = None        # e.g. sum(l_quantity) > 300 in a HAVING clause
+        elif m is None:
+            kinds[i] = None        # column used in arithmetic, e.g. ps_supplycost * ...
         elif m.group(1) in ("<>", "~~", "!~~"):
             kinds[i] = None        # <>, LIKE, NOT LIKE: a normal index can't help
+        elif m.group(1) == "=" and re.match(r"\w+\.\w+", text[r["end"] + m.end():]):
+            kinds[i] = "join"      # joined with a WITH-query column, e.g. s_suppkey = revenue0.supplier_no
         else:
             kinds[i] = "filter"    # =, <, >, <=, >=, = ANY (IN list)
             preds[i] = "eq" if m.group(1) == "=" else "range"
