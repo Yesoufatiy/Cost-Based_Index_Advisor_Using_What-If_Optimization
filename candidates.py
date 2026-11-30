@@ -2,6 +2,8 @@ import csv
 import math
 from collections import defaultdict
 
+import psycopg2
+
 MIN_PAGES = 100          # skip tables smaller than this
 MIN_DISTINCT = 10        # a filter column needs at least this many distinct values
 MAX_COLUMNS = 3          # longest multi-column index
@@ -72,7 +74,38 @@ for (query, table), cols in filters.items():
     if selective_enough(combined):
         candidates[(table, tuple(ordered))].add(query)
 
-# 5. save, most useful first
+# 5. drop candidates that an existing index already covers.
+#    An index on (a, b) already works for "a" alone (leftmost prefix rule),
+#    so a candidate is covered if an existing index on the same table starts with its columns.
+conn = psycopg2.connect(host="localhost", port=5432, dbname="tpch",
+                        user="postgres", password="postgres")
+cur = conn.cursor()
+cur.execute("""
+    SELECT t.relname, array_agg(a.attname ORDER BY k.pos)
+    FROM pg_index i
+    JOIN pg_class t ON t.oid = i.indrelid
+    CROSS JOIN LATERAL unnest(i.indkey) WITH ORDINALITY AS k(attnum, pos)
+    JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = k.attnum
+    WHERE t.relnamespace = 'public'::regnamespace
+    GROUP BY i.indexrelid, t.relname
+""")
+existing = cur.fetchall()        # e.g. [("lineitem", ["l_orderkey", "l_linenumber"]), ...]
+conn.close()
+
+covered = []
+for (table, cols) in list(candidates):
+    for ex_table, ex_cols in existing:
+        if ex_table == table and tuple(ex_cols[:len(cols)]) == cols:
+            covered.append((table, cols, ex_cols))
+            del candidates[(table, cols)]
+            break
+
+print("Already covered by existing indexes (skipped):")
+for table, cols, ex_cols in covered:
+    print(f"  {table} ({', '.join(cols)})  <- existing index on ({', '.join(ex_cols)})")
+print()
+
+# 6. save, most useful first
 result = sorted(candidates.items(), key=lambda item: (-len(item[1]), item[0]))
 
 with open("output/candidates.csv", "w", newline="") as f:
