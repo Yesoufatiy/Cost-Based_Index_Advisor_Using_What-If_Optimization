@@ -1,0 +1,30 @@
+--- current 7 indexes ---
+  q07: 410.0 ms   lineitem read via: advisor_idx_5
+  q05: 167.3 ms   lineitem read via: lineitem_pkey
+  q08: 74.8 ms   lineitem read via: advisor_idx_1
+  q09: 540.0 ms   lineitem read via: advisor_idx_1
+  q20: 72.7 ms   lineitem read via: advisor_idx_1
+  q21: 344.7 ms   lineitem read via: advisor_idx_5, lineitem_pkey
+--- without l_suppkey index ---
+  q07: 183.5 ms   lineitem read via: lineitem_pkey
+  q05: 144.7 ms   lineitem read via: lineitem_pkey
+  q08: 74.3 ms   lineitem read via: advisor_idx_1
+  q09: 518.5 ms   lineitem read via: advisor_idx_1
+  q20: 57.7 ms   lineitem read via: advisor_idx_1
+  q21: 323.6 ms   lineitem read via: Seq Scan, lineitem_pkey
+--- l_suppkey -> (l_suppkey, l_shipdate) ---
+  q07: 210.1 ms   lineitem read via: fix_idx
+  q05: 138.0 ms   lineitem read via: lineitem_pkey
+  q08: 76.2 ms   lineitem read via: advisor_idx_1
+  q09: 526.7 ms   lineitem read via: advisor_idx_1
+  q20: 58.7 ms   lineitem read via: advisor_idx_1
+  q21: 336.7 ms   lineitem read via: fix_idx, lineitem_pkey
+
+Query                        current 7 indexes                 without l_suppkey index    l_suppkey -> (l_suppkey, l_shipdate)
+q07                                   410.0 ms                                183.5 ms                                210.1 ms
+q05                                   167.3 ms                                144.7 ms                                138.0 ms
+q08                                    74.8 ms                                 74.3 ms                                 76.2 ms
+q09                                   540.0 ms                                518.5 ms                                526.7 ms
+q20                                    72.7 ms                                 57.7 ms                                 58.7 ms
+q21                                   344.7 ms                                323.6 ms                                336.7 ms
+total                                1609.4 ms                               1302.2 ms                               1346.5 ms

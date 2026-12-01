@@ -1,0 +1,8 @@
+index,definition,decision,queries_clearly_slower_without_it
+advisor_idx_7,orders (o_orderdate),drop,
+advisor_idx_6,"lineitem (l_shipmode, l_receiptdate)",keep,q12 139.4 ms -> 297.7 ms
+advisor_idx_5,lineitem (l_suppkey),drop,
+advisor_idx_4,lineitem (l_shipdate),keep,"q06 123.4 ms -> 173.5 ms, q14 68.8 ms -> 186.3 ms, q15 124.2 ms -> 196.6 ms, q21 331.7 ms -> 408.6 ms"
+advisor_idx_3,partsupp (ps_suppkey),keep,"q02 91.5 ms -> 123.3 ms, q11 42.9 ms -> 84.5 ms"
+advisor_idx_2,orders (o_custkey),keep,q22 31.5 ms -> 83.9 ms
+advisor_idx_1,"lineitem (l_partkey, l_suppkey)",keep,"q08 77.1 ms -> 210.0 ms, q09 527.1 ms -> 721.8 ms, q17 667.3 ms -> > 30 s, q19 21.7 ms -> 159.7 ms, q20 61.8 ms -> > 30 s"

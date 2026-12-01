@@ -1,0 +1,6 @@
+order,table,columns,size_mb,create_sql
+1,lineitem,l_partkey l_suppkey,232.6,"CREATE INDEX ON lineitem (l_partkey, l_suppkey)"
+2,orders,o_custkey,41.5,CREATE INDEX ON orders (o_custkey)
+3,partsupp,ps_suppkey,22.1,CREATE INDEX ON partsupp (ps_suppkey)
+4,lineitem,l_shipdate,132.9,CREATE INDEX ON lineitem (l_shipdate)
+5,lineitem,l_shipmode l_receiptdate,174.5,"CREATE INDEX ON lineitem (l_shipmode, l_receiptdate)"

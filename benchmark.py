@@ -2,6 +2,7 @@ import csv
 import glob
 import os
 import statistics
+import sys
 
 import psycopg2
 
@@ -9,6 +10,9 @@ import psycopg2
 # Each query: 1 warm-up run (not counted), then RUNS timed runs, median kept.
 # Times come from EXPLAIN ANALYZE ("Execution Time"), so sending rows to Python isn't counted.
 # Queries slower than TIMEOUT_S are stopped and marked as timeouts.
+#
+#   python3 benchmark.py                                   greedy's set  -> output/benchmark.csv
+#   python3 benchmark.py output/final_recommendation.csv   validated set -> output/benchmark_final.csv
 
 RUNS = 3
 TIMEOUT_S = 300
@@ -23,10 +27,17 @@ for path in sorted(glob.glob("queries/q*.sql")):
     with open(path) as f:
         queries[os.path.basename(path).replace(".sql", "")] = f.read()
 
-with open("output/recommendation.csv") as f:
+REC_FILE = sys.argv[1] if len(sys.argv) > 1 else "output/recommendation.csv"
+GREEDY_SET = REC_FILE == "output/recommendation.csv"
+OUT_FILE = "output/benchmark.csv" if GREEDY_SET else "output/benchmark_final.csv"
+
+with open(REC_FILE) as f:
     recommended = list(csv.DictReader(f))
-with open("output/recommended_costs.csv") as f:
-    hypo_cost = {r["query"]: float(r["hypo_cost"]) for r in csv.DictReader(f)}
+hypo_cost = {}       # HypoPG estimate of the greedy set (not meaningful for another set)
+if GREEDY_SET:
+    with open("output/recommended_costs.csv") as f:
+        hypo_cost = {r["query"]: float(r["hypo_cost"]) for r in csv.DictReader(f)}
+print(f"Index set: {REC_FILE} ({len(recommended)} indexes)")
 
 
 def drop_advisor_indexes():
@@ -98,14 +109,14 @@ def fmt(ms):
     return "" if ms is None else round(ms, 1)
 
 
-with open("output/benchmark.csv", "w", newline="") as f:
+with open(OUT_FILE, "w", newline="") as f:
     w = csv.writer(f)
     w.writerow(["query", "est_cost_before", "hypo_cost", "est_cost_after_real",
                 "time_before_ms", "time_after_ms", "speedup"])
     for q in queries:
         (eb, tb), (ea, ta) = before[q], after[q]
         speedup = round(tb / ta, 2) if tb is not None and ta else ""
-        w.writerow([q, round(eb, 2), round(hypo_cost[q], 2), round(ea, 2),
+        w.writerow([q, round(eb, 2), round(hypo_cost[q], 2) if q in hypo_cost else "", round(ea, 2),
                     fmt(tb), fmt(ta), speedup])
 
 done = [q for q in queries if before[q][1] is not None and after[q][1] is not None]
@@ -116,4 +127,4 @@ print(f"\nTotal time of the {len(done)} queries that finished both times: "
 timeouts = [q for q in queries if before[q][1] is None or after[q][1] is None]
 if timeouts:
     print("Timed out (left out of the total):", " ".join(timeouts))
-print("Saved output/benchmark.csv  (recommended indexes are left in place)")
+print(f"Saved {OUT_FILE}  (recommended indexes are left in place)")

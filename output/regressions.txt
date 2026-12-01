@@ -1,0 +1,23 @@
+=== q07 ===
+no advisor indexes :    169.3 ms
+all 7 indexes      :    414.9 ms
+remove one index at a time:
+  without advisor_idx_1 lineitem (l_partkey, l_suppkey)             428.4 ms
+  without advisor_idx_2 orders (o_custkey)                          471.0 ms
+  without advisor_idx_3 partsupp (ps_suppkey)                       455.8 ms
+  without advisor_idx_4 lineitem (l_shipdate)                       421.1 ms
+  without advisor_idx_5 lineitem (l_suppkey)                        184.0 ms   <-- back to normal without this one
+  without advisor_idx_6 lineitem (l_shipmode, l_receiptdate)        502.0 ms
+  without advisor_idx_7 orders (o_orderdate)                        451.1 ms
+
+=== q05 ===
+no advisor indexes :    109.0 ms
+all 7 indexes      :    144.9 ms
+remove one index at a time:
+  without advisor_idx_1 lineitem (l_partkey, l_suppkey)             147.4 ms
+  without advisor_idx_2 orders (o_custkey)                           96.3 ms   <-- back to normal without this one
+  without advisor_idx_3 partsupp (ps_suppkey)                       145.6 ms
+  without advisor_idx_4 lineitem (l_shipdate)                       139.5 ms
+  without advisor_idx_5 lineitem (l_suppkey)                        141.8 ms
+  without advisor_idx_6 lineitem (l_shipmode, l_receiptdate)        140.5 ms
+  without advisor_idx_7 orders (o_orderdate)                        137.2 ms

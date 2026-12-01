@@ -1,0 +1,64 @@
+Sort  (cost=87276.33..87276.40 rows=25 width=40) (actual time=145.565..151.946 rows=5 loops=1)
+  Sort Key: (sum((lineitem.l_extendedprice * ('1'::numeric - lineitem.l_discount)))) DESC
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=583688
+  ->  Finalize GroupAggregate  (cost=87231.07..87275.75 rows=25 width=40) (actual time=145.252..151.943 rows=5 loops=1)
+        Group Key: nation.n_name
+        Buffers: shared hit=583688
+        ->  Gather Merge  (cost=87231.07..87275.07 rows=50 width=40) (actual time=145.127..151.935 rows=15 loops=1)
+              Workers Planned: 2
+              Workers Launched: 2
+              Buffers: shared hit=583688
+              ->  Partial GroupAggregate  (cost=86231.05..86269.27 rows=25 width=40) (actual time=139.253..139.597 rows=5 loops=3)
+                    Group Key: nation.n_name
+                    Buffers: shared hit=583688
+                    ->  Sort  (cost=86231.05..86238.63 rows=3033 width=20) (actual time=139.156..139.223 rows=2414 loops=3)
+                          Sort Key: nation.n_name
+                          Sort Method: quicksort  Memory: 231kB
+                          Buffers: shared hit=583688
+                          Worker 0:  Sort Method: quicksort  Memory: 197kB
+                          Worker 1:  Sort Method: quicksort  Memory: 201kB
+                          ->  Hash Join  (cost=472.37..86055.64 rows=3033 width=20) (actual time=1.619..138.739 rows=2414 loops=3)
+                                Hash Cond: ((lineitem.l_suppkey = supplier.s_suppkey) AND (customer.c_nationkey = supplier.s_nationkey))
+                                Buffers: shared hit=583672
+                                ->  Nested Loop  (cost=3.37..85188.58 rows=75821 width=36) (actual time=0.081..130.475 rows=61361 loops=3)
+                                      Buffers: shared hit=582985
+                                      ->  Nested Loop  (cost=2.94..24604.88 rows=18952 width=24) (actual time=0.063..72.712 rows=15336 loops=3)
+                                            Buffers: shared hit=395930
+                                            ->  Hash Join  (cost=2.51..4670.88 rows=12500 width=24) (actual time=0.034..7.558 rows=10061 loops=3)
+                                                  Hash Cond: (customer.c_nationkey = nation.n_nationkey)
+                                                  Buffers: shared hit=3718
+                                                  ->  Parallel Seq Scan on customer  (cost=0.00..4309.00 rows=62500 width=12) (actual time=0.005..2.490 rows=50000 loops=3)
+                                                        Buffers: shared hit=3684
+                                                  ->  Hash  (cost=2.45..2.45 rows=5 width=12) (actual time=0.015..0.016 rows=5 loops=3)
+                                                        Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                                        Buffers: shared hit=6
+                                                        ->  Hash Join  (cost=1.07..2.45 rows=5 width=12) (actual time=0.012..0.015 rows=5 loops=3)
+                                                              Hash Cond: (nation.n_regionkey = region.r_regionkey)
+                                                              Buffers: shared hit=6
+                                                              ->  Seq Scan on nation  (cost=0.00..1.25 rows=25 width=16) (actual time=0.003..0.004 rows=25 loops=3)
+                                                                    Buffers: shared hit=3
+                                                              ->  Hash  (cost=1.06..1.06 rows=1 width=4) (actual time=0.004..0.004 rows=1 loops=3)
+                                                                    Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                                                    Buffers: shared hit=3
+                                                                    ->  Seq Scan on region  (cost=0.00..1.06 rows=1 width=4) (actual time=0.002..0.003 rows=1 loops=3)
+                                                                          Filter: ((r_name)::text = 'ASIA'::text)
+                                                                          Rows Removed by Filter: 4
+                                                                          Buffers: shared hit=3
+                                            ->  Index Scan using advisor_idx_2 on orders  (cost=0.43..1.56 rows=3 width=16) (actual time=0.003..0.006 rows=2 loops=30183)
+                                                  Index Cond: (o_custkey = customer.c_custkey)
+                                                  Filter: ((o_orderdate >= '1994-01-01'::date) AND (o_orderdate < '1995-01-01'::date))
+                                                  Rows Removed by Filter: 8
+                                                  Buffers: shared hit=392212
+                                      ->  Index Scan using lineitem_pkey on lineitem  (cost=0.43..3.05 rows=15 width=28) (actual time=0.003..0.003 rows=4 loops=46008)
+                                            Index Cond: (l_orderkey = orders.o_orderkey)
+                                            Buffers: shared hit=187055
+                                ->  Hash  (cost=319.00..319.00 rows=10000 width=12) (actual time=1.275..1.276 rows=10000 loops=3)
+                                      Buckets: 16384  Batches: 1  Memory Usage: 558kB
+                                      Buffers: shared hit=657
+                                      ->  Seq Scan on supplier  (cost=0.00..319.00 rows=10000 width=12) (actual time=0.005..0.607 rows=10000 loops=3)
+                                            Buffers: shared hit=657
+Planning:
+  Buffers: shared hit=58
+Planning Time: 0.589 ms
+Execution Time: 151.978 ms
