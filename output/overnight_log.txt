@@ -1,0 +1,357 @@
+Resetting to baseline (primary keys only)...
+Dropped 5 advisor indexes: advisor_idx_1, advisor_idx_2, advisor_idx_3, advisor_idx_4, advisor_idx_5
+
+======================================================================
+Step 1a: columns used by each query   (find_columns.py)
+======================================================================
+q01: cost       229,080.42   columns: 5
+q02: cost        61,866.61   columns: 14
+q03: cost       179,637.11   columns: 11
+q04: cost        89,483.81   columns: 5
+q05: cost       104,011.27   columns: 15
+q06: cost       168,080.38   columns: 3
+q07: cost       100,004.60   columns: 13
+q08: cost       124,314.86   columns: 16
+q09: cost       174,284.12   columns: 12
+q10: cost       196,391.03   columns: 12
+q11: cost        54,197.59   columns: 6
+q12: cost       208,321.88   columns: 6
+q13: cost        66,408.64   columns: 3
+q14: cost       155,457.22   columns: 3
+q15: cost       154,230.19   columns: 5
+q16: cost        38,979.40   columns: 10
+q17: cost     2,048,494.72   columns: 5
+q18: cost       428,430.96   columns: 11
+q19: cost       194,122.52   columns: 8
+q20: cost 1,863,670,415.03   columns: 12
+q21: cost       168,290.04   columns: 10
+q22: cost        51,082.00   columns: 3
+
+Saved 188 rows to output/workload_columns.csv
+Saved 5 multi-column joins to output/join_groups.csv
+Saved baseline costs to output/baseline_costs.csv
+[find_columns.py done in 0 s]
+
+======================================================================
+Step 1b: catalog statistics   (column_stats.py)
+======================================================================
+customer   c_acctbal          rows    150,000  pages    3,684  distinct    133,820
+customer   c_custkey          rows    150,000  pages    3,684  distinct    150,000
+customer   c_mktsegment       rows    150,000  pages    3,684  distinct          5
+customer   c_nationkey        rows    150,000  pages    3,684  distinct         25
+lineitem   l_discount         rows  5,999,740  pages  110,604  distinct         11
+lineitem   l_linestatus       rows  5,999,740  pages  110,604  distinct          2
+lineitem   l_orderkey         rows  5,999,740  pages  110,604  distinct    414,331
+lineitem   l_partkey          rows  5,999,740  pages  110,604  distinct    192,816
+lineitem   l_quantity         rows  5,999,740  pages  110,604  distinct         50
+lineitem   l_receiptdate      rows  5,999,740  pages  110,604  distinct      2,522
+lineitem   l_returnflag       rows  5,999,740  pages  110,604  distinct          3
+lineitem   l_shipdate         rows  5,999,740  pages  110,604  distinct      2,509
+lineitem   l_shipinstruct     rows  5,999,740  pages  110,604  distinct          4
+lineitem   l_shipmode         rows  5,999,740  pages  110,604  distinct          7
+lineitem   l_suppkey          rows  5,999,740  pages  110,604  distinct     10,014
+nation     n_name             rows         25  pages        1  distinct         25
+nation     n_nationkey        rows         25  pages        1  distinct         25
+nation     n_regionkey        rows         25  pages        1  distinct          5
+orders     o_custkey          rows  1,500,000  pages   26,760  distinct     85,622
+orders     o_orderdate        rows  1,500,000  pages   26,760  distinct      2,406
+orders     o_orderkey         rows  1,500,000  pages   26,760  distinct  1,500,000
+orders     o_orderpriority    rows  1,500,000  pages   26,760  distinct          5
+orders     o_orderstatus      rows  1,500,000  pages   26,760  distinct          3
+orders     o_shippriority     rows  1,500,000  pages   26,760  distinct          1
+orders     o_totalprice       rows  1,500,000  pages   26,760  distinct  1,433,731
+part       p_brand            rows    200,000  pages    3,856  distinct         25
+part       p_container        rows    200,000  pages    3,856  distinct         40
+part       p_partkey          rows    200,000  pages    3,856  distinct    200,000
+part       p_size             rows    200,000  pages    3,856  distinct         50
+part       p_type             rows    200,000  pages    3,856  distinct        150
+partsupp   ps_availqty        rows    800,000  pages   18,784  distinct      9,993
+partsupp   ps_partkey         rows    800,000  pages   18,784  distinct    200,933
+partsupp   ps_suppkey         rows    800,000  pages   18,784  distinct     10,006
+region     r_name             rows          5  pages        1  distinct          5
+region     r_regionkey        rows          5  pages        1  distinct          5
+supplier   s_acctbal          rows     10,000  pages      219  distinct      9,955
+supplier   s_name             rows     10,000  pages      219  distinct     10,000
+supplier   s_nationkey        rows     10,000  pages      219  distinct         25
+supplier   s_suppkey          rows     10,000  pages      219  distinct     10,000
+
+Saved stats for 39 columns to output/column_stats.csv
+[column_stats.py done in 0 s]
+
+======================================================================
+Step 1c: candidate indexes   (candidates.py)
+======================================================================
+Already covered by existing indexes (skipped):
+  part (p_partkey)  <- existing index on (p_partkey)
+  partsupp (ps_partkey)  <- existing index on (ps_partkey, ps_suppkey)
+  supplier (s_suppkey)  <- existing index on (s_suppkey)
+  customer (c_custkey)  <- existing index on (c_custkey)
+  lineitem (l_orderkey)  <- existing index on (l_orderkey, l_linenumber)
+  orders (o_orderkey)  <- existing index on (o_orderkey)
+  partsupp (ps_partkey, ps_suppkey)  <- existing index on (ps_partkey, ps_suppkey)
+
+Candidates: 31 (16 single-column, 15 multi-column)
+
+CREATE INDEX ON orders (o_custkey)                            8 queries
+CREATE INDEX ON supplier (s_nationkey)                        8 queries
+CREATE INDEX ON lineitem (l_partkey)                          6 queries
+CREATE INDEX ON lineitem (l_suppkey)                          6 queries
+CREATE INDEX ON customer (c_nationkey)                        4 queries
+CREATE INDEX ON lineitem (l_shipdate)                         4 queries
+CREATE INDEX ON orders (o_custkey, o_orderdate)               4 queries
+CREATE INDEX ON partsupp (ps_suppkey)                         4 queries
+CREATE INDEX ON orders (o_orderdate)                          3 queries
+CREATE INDEX ON part (p_size)                                 3 queries
+CREATE INDEX ON lineitem (l_orderkey, l_shipdate)             2 queries
+CREATE INDEX ON lineitem (l_partkey, l_shipdate)              2 queries
+CREATE INDEX ON lineitem (l_partkey, l_suppkey)               2 queries
+CREATE INDEX ON lineitem (l_quantity)                         2 queries
+CREATE INDEX ON lineitem (l_suppkey, l_shipdate)              2 queries
+CREATE INDEX ON part (p_brand)                                2 queries
+CREATE INDEX ON part (p_container)                            2 queries
+CREATE INDEX ON customer (c_acctbal)                          1 queries
+CREATE INDEX ON lineitem (l_orderkey, l_returnflag)           1 queries
+CREATE INDEX ON lineitem (l_orderkey, l_shipmode, l_receiptdate)  1 queries
+CREATE INDEX ON lineitem (l_partkey, l_quantity)              1 queries
+CREATE INDEX ON lineitem (l_partkey, l_shipmode, l_shipinstruct)  1 queries
+CREATE INDEX ON lineitem (l_receiptdate)                      1 queries
+CREATE INDEX ON lineitem (l_shipmode, l_receiptdate)          1 queries
+CREATE INDEX ON lineitem (l_shipmode, l_shipinstruct, l_quantity)  1 queries
+CREATE INDEX ON part (p_container, p_brand)                   1 queries
+CREATE INDEX ON part (p_container, p_brand, p_size)           1 queries
+CREATE INDEX ON part (p_type)                                 1 queries
+CREATE INDEX ON partsupp (ps_availqty)                        1 queries
+CREATE INDEX ON partsupp (ps_partkey, ps_availqty)            1 queries
+CREATE INDEX ON partsupp (ps_suppkey, ps_availqty)            1 queries
+
+Saved to output/candidates.csv
+[candidates.py done in 0 s]
+
+======================================================================
+Step 2: what-if cost with HypoPG   (evaluate_candidates.py)
+======================================================================
+Baseline workload cost: 1,868,665,584.40
+
+orders (o_custkey)                                    41.5 MB   helps  4 queries   saves         107,029.33
+supplier (s_nationkey)                                 0.2 MB   helps  3 queries   saves             460.97
+lineitem (l_partkey)                                 166.1 MB   helps  5 queries   saves   1,864,800,214.62
+lineitem (l_suppkey)                                 166.1 MB   helps  3 queries   saves   1,845,227,018.72
+customer (c_nationkey)                                 3.3 MB   helps  2 queries   saves           1,242.21
+lineitem (l_shipdate)                                132.9 MB   helps  4 queries   saves     674,577,901.31
+orders (o_custkey, o_orderdate)                       49.8 MB   helps  4 queries   saves         114,048.80
+partsupp (ps_suppkey)                                 22.1 MB   helps  2 queries   saves          52,513.07
+orders (o_orderdate)                                  33.2 MB   helps  3 queries   saves          18,340.68
+part (p_size)                                          4.4 MB   helps  2 queries   saves           3,207.37
+lineitem (l_orderkey, l_shipdate)                    199.3 MB   helps  7 queries   saves         121,238.29
+lineitem (l_partkey, l_shipdate)                     199.3 MB   helps  5 queries   saves   1,865,633,536.18
+lineitem (l_partkey, l_suppkey)                      232.5 MB   helps  5 queries   saves   1,865,771,372.77
+lineitem (l_quantity)                                141.2 MB   helps  0 queries   saves               0.00
+lineitem (l_suppkey, l_shipdate)                     199.3 MB   helps  3 queries   saves   1,860,889,355.91
+part (p_brand)                                         5.8 MB   helps  2 queries   saves           4,502.61
+part (p_container)                                     5.5 MB   helps  2 queries   saves           3,030.50
+customer (c_acctbal)                                   3.7 MB   helps  0 queries   saves               0.00
+lineitem (l_orderkey, l_returnflag)                  182.7 MB   helps  7 queries   saves         106,261.26
+lineitem (l_orderkey, l_shipmode, l_receiptdate)     240.9 MB   helps  7 queries   saves          93,653.52
+lineitem (l_partkey, l_quantity)                     207.6 MB   helps  5 queries   saves   1,864,976,194.67
+lineitem (l_partkey, l_shipmode, l_shipinstruct)     307.3 MB   helps  5 queries   saves   1,864,822,441.13
+lineitem (l_receiptdate)                             132.9 MB   helps  1 queries   saves          28,960.11
+lineitem (l_shipmode, l_receiptdate)                 174.4 MB   helps  2 queries   saves          93,393.35
+lineitem (l_shipmode, l_shipinstruct, l_quantity)    282.4 MB   helps  1 queries   saves          63,991.70
+part (p_container, p_brand)                            8.0 MB   helps  2 queries   saves           9,033.82
+part (p_container, p_brand, p_size)                    9.1 MB   helps  2 queries   saves          11,327.61
+part (p_type)                                          9.1 MB   helps  1 queries   saves           2,154.77
+partsupp (ps_availqty)                                22.1 MB   helps  0 queries   saves               0.00
+partsupp (ps_partkey, ps_availqty)                    31.0 MB   helps  3 queries   saves          11,026.15
+partsupp (ps_suppkey, ps_availqty)                    31.0 MB   helps  2 queries   saves          51,242.87
+
+28 of 31 candidates are used by the optimizer for at least one query
+Saved output/cost_matrix.csv and output/candidate_benefits.csv
+[evaluate_candidates.py done in 1 s]
+
+======================================================================
+Step 3: greedy selection   (greedy.py)
+======================================================================
+28 useful candidates from step 2, budget 1000 MB
+
+Round 0: no indexes                                       workload score 1.0000
+Round 1: add CREATE INDEX ON lineitem (l_partkey, l_shipmode, l_shipinstruct)   307.3 MB   workload score 0.8204
+Round 2: add CREATE INDEX ON orders (o_custkey, o_orderdate)       49.8 MB   workload score 0.7630
+Round 3: add CREATE INDEX ON partsupp (ps_suppkey)                 22.1 MB   workload score 0.7199
+Round 4: add CREATE INDEX ON lineitem (l_orderkey, l_shipdate)    199.3 MB   workload score 0.6862
+Round 5: add CREATE INDEX ON lineitem (l_shipdate)                132.9 MB   workload score 0.6567
+Round 6: add CREATE INDEX ON lineitem (l_suppkey)                 166.1 MB   workload score 0.6277
+Round 7: add CREATE INDEX ON orders (o_orderdate)                  33.2 MB   workload score 0.6220
+
+Recommended 7 indexes, 910.7 MB
+Average query cost: 37.8% lower
+Total workload cost: 1,868,665,584.40 -> 2,540,450.55
+Saved output/recommendation.csv and output/recommended_costs.csv
+[greedy.py done in 3 s]
+
+======================================================================
+Step 3b: measured validation of the greedy set   (validate.py)
+======================================================================
+Building advisor_idx_1: lineitem (l_partkey, l_shipmode, l_shipinstruct)
+Building advisor_idx_2: orders (o_custkey, o_orderdate)
+Building advisor_idx_3: partsupp (ps_suppkey)
+Building advisor_idx_4: lineitem (l_orderkey, l_shipdate)
+Building advisor_idx_5: lineitem (l_shipdate)
+Building advisor_idx_6: lineitem (l_suppkey)
+Building advisor_idx_7: orders (o_orderdate)
+
+Timing all 22 queries with all 7 indexes...
+  total: 7,625.9 ms
+
+Without advisor_idx_7 orders (o_orderdate):
+  DROP  (no query clearly slower without it; total 7,625.9 -> 7,601.6 ms)
+
+Without advisor_idx_6 lineitem (l_suppkey):
+  DROP  (no query clearly slower without it; total 7,601.6 -> 7,796.4 ms)
+
+Without advisor_idx_5 lineitem (l_shipdate):
+  KEEP  (without it: q06 122.2 ms -> 165.7 ms, q14 68.3 ms -> 179.1 ms, q15 120.0 ms -> 190.8 ms)
+
+Without advisor_idx_4 lineitem (l_orderkey, l_shipdate):
+  KEEP  (without it: q03 133.9 ms -> 166.0 ms, q07 149.6 ms -> 182.3 ms)
+
+Without advisor_idx_3 partsupp (ps_suppkey):
+  KEEP  (without it: q02 90.3 ms -> 121.0 ms, q11 40.0 ms -> 83.5 ms)
+
+Without advisor_idx_2 orders (o_custkey, o_orderdate):
+  KEEP  (without it: q13 568.4 ms -> 688.0 ms, q22 33.6 ms -> 83.9 ms)
+
+Without advisor_idx_1 lineitem (l_partkey, l_shipmode, l_shipinstruct):
+  KEEP  (without it: q08 76.9 ms -> 267.6 ms, q09 580.0 ms -> 720.2 ms, q17 665.7 ms -> > 30 s, q19 14.6 ms -> 261.6 ms, q20 205.7 ms -> > 30 s)
+
+Final set: 5 of 7 indexes kept
+  lineitem (l_partkey, l_shipmode, l_shipinstruct)
+  orders (o_custkey, o_orderdate)
+  partsupp (ps_suppkey)
+  lineitem (l_orderkey, l_shipdate)
+  lineitem (l_shipdate)
+Dropped by validation: orders (o_orderdate), lineitem (l_suppkey)
+Saved output/final_recommendation.csv and output/validation.csv
+[validate.py done in 322 s]
+
+======================================================================
+Step 4: full benchmark of the final set (about 15 min)
+======================================================================
+Index set: output/final_recommendation.csv (5 indexes)
+
+--- BEFORE (primary keys only) ---
+q01: estimated cost         229,121.55   time      1,086.4 ms
+q02: estimated cost          61,857.83   time        131.1 ms
+q03: estimated cost         180,454.29   time        166.7 ms
+q04: estimated cost          87,061.59   time         70.8 ms
+q05: estimated cost         104,718.03   time        109.5 ms
+q06: estimated cost         168,110.09   time        168.1 ms
+q07: estimated cost         102,758.38   time        170.6 ms
+q08: estimated cost         127,197.21   time        150.1 ms
+q09: estimated cost         174,297.12   time        737.7 ms
+q10: estimated cost         196,120.82   time        300.7 ms
+q11: estimated cost          54,187.09   time         83.8 ms
+q12: estimated cost         209,160.82   time        301.5 ms
+q13: estimated cost          66,523.03   time        639.6 ms
+q14: estimated cost         155,486.59   time        177.1 ms
+q15: estimated cost         154,276.73   time        189.0 ms
+q16: estimated cost          38,796.68   time        146.2 ms
+q17: estimated cost       2,048,847.34   time   > 300 s (timeout)
+q18: estimated cost         417,523.88   time      2,552.3 ms
+q19: estimated cost         194,158.28   time        250.1 ms
+q20: estimated cost   1,864,076,633.30   time   > 300 s (timeout)
+q21: estimated cost         168,343.26   time        325.1 ms
+q22: estimated cost          51,061.23   time         83.8 ms
+
+Building recommended indexes...
+  CREATE INDEX advisor_idx_1 ON lineitem (l_partkey, l_shipmode, l_shipinstruct)
+  CREATE INDEX advisor_idx_2 ON orders (o_custkey, o_orderdate)
+  CREATE INDEX advisor_idx_3 ON partsupp (ps_suppkey)
+  CREATE INDEX advisor_idx_4 ON lineitem (l_orderkey, l_shipdate)
+  CREATE INDEX advisor_idx_5 ON lineitem (l_shipdate)
+  advisor_idx_1: 199.3 MB on disk
+  advisor_idx_2: 45.0 MB on disk
+  advisor_idx_3: 5.2 MB on disk
+  advisor_idx_4: 179.1 MB on disk
+  advisor_idx_5: 40.7 MB on disk
+
+--- AFTER (recommended indexes built) ---
+q01: estimated cost         228,949.12   time      1,103.0 ms
+q02: estimated cost          51,371.58   time         87.7 ms
+q03: estimated cost         172,009.75   time        135.8 ms
+q04: estimated cost          86,901.61   time         76.2 ms
+q05: estimated cost          84,832.35   time        111.8 ms
+q06: estimated cost         132,347.59   time        122.8 ms
+q07: estimated cost          63,528.35   time        149.6 ms
+q08: estimated cost          77,493.12   time         78.4 ms
+q09: estimated cost          54,139.15   time        580.0 ms
+q10: estimated cost         196,185.80   time        304.2 ms
+q11: estimated cost          10,807.13   time         39.5 ms
+q12: estimated cost         208,348.31   time        298.6 ms
+q13: estimated cost          66,408.64   time        610.8 ms
+q14: estimated cost         113,660.98   time         68.5 ms
+q15: estimated cost         120,410.58   time        121.2 ms
+q16: estimated cost          39,023.19   time        147.0 ms
+q17: estimated cost         193,780.03   time        675.8 ms
+q18: estimated cost         423,301.64   time      2,541.0 ms
+q19: estimated cost          11,179.12   time         15.3 ms
+q20: estimated cost       1,063,042.33   time        206.3 ms
+q21: estimated cost         168,359.34   time        340.3 ms
+q22: estimated cost          13,016.09   time         33.7 ms
+
+Total time of the 20 queries that finished both times: 7.8 s -> 7.0 s
+Timed out (left out of the total): q17 q20
+Saved output/benchmark_final.csv  (recommended indexes are left in place)
+
+All done in 16.6 min
+Resetting to baseline (primary keys only)...
+Dropped 5 advisor indexes: advisor_idx_1, advisor_idx_2, advisor_idx_3, advisor_idx_4, advisor_idx_5
+benefit    budget   100 MB: 2 indexes,   71.9 MB (HypoPG), est. avg cost  10.9% lower, 770 what-if EXPLAINs (0 cache hits), 0.7 s
+benefit    budget   200 MB: 2 indexes,  188.2 MB (HypoPG), est. avg cost  21.8% lower, 946 what-if EXPLAINs (0 cache hits), 0.9 s
+benefit    budget   500 MB: 4 indexes,  412.4 MB (HypoPG), est. avg cost  28.6% lower, 1892 what-if EXPLAINs (0 cache hits), 1.6 s
+benefit    budget  1000 MB: 7 indexes,  910.7 MB (HypoPG), est. avg cost  37.8% lower, 3872 what-if EXPLAINs (0 cache hits), 3.3 s
+benefit/MB budget   100 MB: 3 indexes,   96.8 MB (HypoPG), est. avg cost  11.2% lower, 858 what-if EXPLAINs (0 cache hits), 0.8 s
+benefit/MB budget   200 MB: 3 indexes,  196.5 MB (HypoPG), est. avg cost  15.2% lower, 1254 what-if EXPLAINs (0 cache hits), 1.2 s
+benefit/MB budget   500 MB: 5 indexes,  395.8 MB (HypoPG), est. avg cost  30.9% lower, 2816 what-if EXPLAINs (0 cache hits), 2.5 s
+benefit/MB budget  1000 MB: 8 indexes,  935.6 MB (HypoPG), est. avg cost  38.1% lower, 4488 what-if EXPLAINs (0 cache hits), 3.9 s
+all 28 useful candidates: 3077.7 MB (HypoPG), est. avg cost  39.8% lower
+
+Measuring benefit 100 (2 indexes)...
+  total 127.50 s, 6 faster, 1 slower, 50.3 MB on disk
+
+Measuring benefit 200 (2 indexes)...
+  total 8.31 s, 8 faster, 0 slower, 48.2 MB on disk
+
+Measuring benefit 500 (4 indexes)...
+  total 8.36 s, 9 faster, 1 slower, 260.0 MB on disk
+
+Measuring benefit 1000 (7 indexes)...
+  total 8.18 s, 13 faster, 0 slower, 520.5 MB on disk
+
+Measuring benefit/MB 100 (3 indexes)...
+  total 127.98 s, 6 faster, 3 slower, 27.7 MB on disk
+
+Measuring benefit/MB 200 (3 indexes)...
+  total 127.69 s, 9 faster, 2 slower, 58.0 MB on disk
+
+Measuring benefit/MB 500 (5 indexes)...
+  total 7.79 s, 13 faster, 1 slower, 111.4 MB on disk
+
+Measuring benefit/MB 1000 (8 indexes)...
+  total 7.85 s, 15 faster, 1 slower, 373.4 MB on disk
+
+Measuring all candidates  (28 indexes)...
+  total 6.97 s, 15 faster, 1 slower, 1884.6 MB on disk
+
+strategy        budget #idx  disk MB est. lower  measured faster/slower EXPLAINs    sec
+benefit            100    2     50.3      10.9%   127.50s      6/1           770    0.7
+benefit            200    2     48.2      21.8%     8.31s      8/0           946    0.9
+benefit            500    4    260.0      28.6%     8.36s      9/1          1892    1.6
+benefit           1000    7    520.5      37.8%     8.18s     13/0          3872    3.3
+benefit/MB         100    3     27.7      11.2%   127.98s      6/3           858    0.8
+benefit/MB         200    3     58.0      15.2%   127.69s      9/2          1254    1.2
+benefit/MB         500    5    111.4      30.9%     7.79s     13/1          2816    2.5
+benefit/MB        1000    8    373.4      38.1%     7.85s     15/1          4488    3.9
+all candidates           28   1884.6      39.8%     6.97s     15/1            22    0.0
+
+Measured total = all 22 queries (60 s timeout); baseline total is over 608 s.
+Saved output/experiments.csv. All experiment indexes were dropped (database is at baseline).

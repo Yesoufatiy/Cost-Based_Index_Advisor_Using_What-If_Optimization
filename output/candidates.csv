@@ -5,14 +5,22 @@ lineitem,l_partkey,6,q08 q09 q14 q17 q19 q20,CREATE INDEX ON lineitem (l_partkey
 lineitem,l_suppkey,6,q05 q07 q08 q09 q20 q21,CREATE INDEX ON lineitem (l_suppkey)
 customer,c_nationkey,4,q05 q07 q08 q10,CREATE INDEX ON customer (c_nationkey)
 lineitem,l_shipdate,4,q06 q14 q15 q20,CREATE INDEX ON lineitem (l_shipdate)
+orders,o_custkey o_orderdate,4,q03 q05 q08 q10,"CREATE INDEX ON orders (o_custkey, o_orderdate)"
 partsupp,ps_suppkey,4,q02 q09 q11 q20,CREATE INDEX ON partsupp (ps_suppkey)
 orders,o_orderdate,3,q04 q05 q10,CREATE INDEX ON orders (o_orderdate)
 part,p_size,3,q02 q16 q19,CREATE INDEX ON part (p_size)
+lineitem,l_orderkey l_shipdate,2,q03 q07,"CREATE INDEX ON lineitem (l_orderkey, l_shipdate)"
+lineitem,l_partkey l_shipdate,2,q14 q20,"CREATE INDEX ON lineitem (l_partkey, l_shipdate)"
 lineitem,l_partkey l_suppkey,2,q09 q20,"CREATE INDEX ON lineitem (l_partkey, l_suppkey)"
 lineitem,l_quantity,2,q17 q19,CREATE INDEX ON lineitem (l_quantity)
+lineitem,l_suppkey l_shipdate,2,q07 q20,"CREATE INDEX ON lineitem (l_suppkey, l_shipdate)"
 part,p_brand,2,q17 q19,CREATE INDEX ON part (p_brand)
 part,p_container,2,q17 q19,CREATE INDEX ON part (p_container)
 customer,c_acctbal,1,q22,CREATE INDEX ON customer (c_acctbal)
+lineitem,l_orderkey l_returnflag,1,q10,"CREATE INDEX ON lineitem (l_orderkey, l_returnflag)"
+lineitem,l_orderkey l_shipmode l_receiptdate,1,q12,"CREATE INDEX ON lineitem (l_orderkey, l_shipmode, l_receiptdate)"
+lineitem,l_partkey l_quantity,1,q17,"CREATE INDEX ON lineitem (l_partkey, l_quantity)"
+lineitem,l_partkey l_shipmode l_shipinstruct,1,q19,"CREATE INDEX ON lineitem (l_partkey, l_shipmode, l_shipinstruct)"
 lineitem,l_receiptdate,1,q12,CREATE INDEX ON lineitem (l_receiptdate)
 lineitem,l_shipmode l_receiptdate,1,q12,"CREATE INDEX ON lineitem (l_shipmode, l_receiptdate)"
 lineitem,l_shipmode l_shipinstruct l_quantity,1,q19,"CREATE INDEX ON lineitem (l_shipmode, l_shipinstruct, l_quantity)"
@@ -20,3 +28,5 @@ part,p_container p_brand,1,q17,"CREATE INDEX ON part (p_container, p_brand)"
 part,p_container p_brand p_size,1,q19,"CREATE INDEX ON part (p_container, p_brand, p_size)"
 part,p_type,1,q08,CREATE INDEX ON part (p_type)
 partsupp,ps_availqty,1,q20,CREATE INDEX ON partsupp (ps_availqty)
+partsupp,ps_partkey ps_availqty,1,q20,"CREATE INDEX ON partsupp (ps_partkey, ps_availqty)"
+partsupp,ps_suppkey ps_availqty,1,q20,"CREATE INDEX ON partsupp (ps_suppkey, ps_availqty)"

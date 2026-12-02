@@ -76,6 +76,32 @@ for (query, table), cols in filters.items():
     if selective_enough(combined):
         candidates[(table, tuple(ordered))].add(query)
 
+# 4b. join + filter candidates, e.g. lineitem (l_suppkey, l_shipdate) for Q7.
+#     A nested-loop join looks up rows by the join column (an equality), so the join column
+#     goes first, then the query's equality filters on the same table (most distinct first),
+#     then ONE range filter. The filter is then applied inside the index instead of after
+#     fetching every row of the join key. Join columns that are already unique (e.g. p_partkey)
+#     are skipped: the extra columns add nothing. No selectivity threshold here, because the
+#     join column narrows the lookup first; the HypoPG cost check decides.
+joins = defaultdict(set)   # (query, table) -> join columns
+for query, table, col, clause, pred, sel in usage:
+    if (clause == "join" and big_enough(table, col)
+            and distinct(table, col) < 0.99 * table_rows[table]):
+        joins[(query, table)].add(col)
+
+for (query, table), jcols in joins.items():
+    f = filters.get((query, table))
+    if not f:
+        continue
+    eq = sorted(f["eq"] - jcols, key=lambda c: -distinct(table, c))
+    rng = sorted(f["range"] - f["eq"] - jcols, key=lambda c: -distinct(table, c))
+    fcols = eq + rng[:1]
+    if not fcols:
+        continue
+    for j in sorted(jcols):
+        cols = tuple(([j] + fcols)[:MAX_COLUMNS])
+        candidates[(table, cols)].add(query)
+
 # 5. multi-column join candidates, e.g. lineitem (l_partkey, l_suppkey) for Q9 and Q20.
 #    Most distinct column first. Skipped if the first column is already unique
 #    (then the extra columns add nothing).

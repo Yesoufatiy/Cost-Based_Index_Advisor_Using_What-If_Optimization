@@ -54,19 +54,20 @@ user `postgres`, password `postgres`.
 ## Project structure
 
 ```
-queries/            the 22 TPC-H queries (q01.sql ... q22.sql), PostgreSQL syntax
-setup/              load_tpch.py (data loader), primary_keys.sql
-find_columns.py     step 1a: columns used by each query + baseline costs
-column_stats.py     step 1b: table and column statistics from the catalog
-candidates.py       step 1c: candidate index generation
+queries/                the 22 TPC-H queries (q01.sql ... q22.sql), PostgreSQL syntax
+setup/                  load_tpch.py (data loader), primary_keys.sql
+find_columns.py         step 1a: columns used by each query + baseline costs
+column_stats.py         step 1b: table and column statistics from the catalog
+candidates.py           step 1c: candidate index generation
 evaluate_candidates.py  step 2: what-if cost of each candidate with HypoPG
-greedy.py           step 3: greedy selection with HypoPG
-validate.py         step 3b: measured validation, drops indexes that don't help
-benchmark.py        step 4: build an index set for real, measure run times
-run_all.py          runs everything with one command (also a short demo mode)
-reset_indexes.py    drops the advisor's indexes (back to primary keys only)
+greedy.py               step 3: greedy selection with HypoPG
+validate.py             step 3b: measured validation, drops indexes that don't help
+benchmark.py            step 4: build an index set for real, measure run times
+experiments.py          strategies x budgets comparison, advisor cost
+run_all.py              runs everything with one command (also a short demo mode)
+reset_indexes.py        drops the advisor's indexes (back to primary keys only)
 analyze_regressions.py, test_fix.py   analysis of the queries that got slower
-output/             CSV and text files written by the scripts
+output/                 CSV and text files written by the scripts
 ```
 
 ## How to run
@@ -74,8 +75,9 @@ output/             CSV and text files written by the scripts
 One command (resets to the baseline first):
 
 ```
-caffeinate -i python3 run_all.py                        # everything, about 30 min
-caffeinate -i python3 run_all.py --demo --skip-advisor  # live demo, about 1.5 min
+caffeinate -i python3 run_all.py                        # advisor + validation + benchmark, ~17 min
+caffeinate -i python3 run_all.py --demo --skip-advisor  # live demo, ~1.5 min
+caffeinate -i python3 experiments.py                    # extra experiments, ~25 min
 python3 reset_indexes.py                                # drop the advisor's indexes
 ```
 
@@ -128,23 +130,19 @@ Builds candidate indexes with these rules:
   leftmost-prefix rule. Combined selectivity is the product of the
   single-column selectivities.
 - **Multi-column joins**: e.g. `lineitem (l_partkey, l_suppkey)` for Q9 and Q20.
+- **Join + filter** (same table, same query): the join column first (each nested-loop
+  lookup is an equality on it), then the query's equality filters, then one range
+  filter, e.g. `lineitem (l_suppkey, l_shipdate)` for Q7 and `orders (o_custkey, o_orderdate)`.
+  The filter is then applied inside the index instead of after fetching every row of
+  the join key. Join columns that are already unique (e.g. `p_partkey`) are skipped.
 - **Already covered**: a candidate is dropped if an existing index starts
   with the same columns (e.g. the primary key on `partsupp (ps_partkey, ps_suppkey)`).
 
 Unknown selectivities (e.g. a filter compared to a subquery result) are kept;
 the HypoPG cost check decides.
 
-## Outputs of step 1
-
-| File | Contents |
-|---|---|
-| `output/workload_columns.csv` | query, table, column, clause, predicate, selectivity |
-| `output/baseline_costs.csv` | optimizer cost of each query with no extra indexes |
-| `output/join_groups.csv` | multi-column joins on one table |
-| `output/column_stats.csv` | rows, pages, distinct values, null fraction |
-| `output/candidates.csv` | candidate indexes, the queries they help, and the `CREATE INDEX` statement |
-
-Result: 21 candidates (16 single-column, 5 multi-column) from 22 queries.
+Result: 31 candidates (16 single-column, 15 multi-column, of which 10 are join + filter)
+from 22 queries; 7 more were skipped as already covered by the primary keys.
 
 ## Step 2: what-if cost evaluation (evaluate_candidates.py)
 
@@ -153,7 +151,7 @@ run `EXPLAIN` on all 22 queries, record the new cost and whether the plan
 actually uses the index, then `hypopg_reset`. A candidate only gets credit for a
 query if the optimizer uses it there.
 
-Result: 18 of 21 candidates help at least one query. The 3 unused ones
+Result: 28 of 31 candidates help at least one query. The 3 unused ones
 (`l_quantity`, `c_acctbal`, `ps_availqty`) all came from filters compared with a
 subquery result, whose selectivity could not be estimated in step 1.
 
@@ -163,22 +161,22 @@ Each round tries adding every remaining candidate to the indexes already chosen
 (all created together in HypoPG) and keeps the one that lowers the workload cost
 the most. Workload cost = average of (query cost / baseline cost), so every query
 counts equally; with plain total cost, Q20 (baseline cost 1.86 billion) would
-decide everything. Stops when the next index improves the workload by less than
-0.5% or the 1000 MB budget (HypoPG size estimates) is used up. At the end, any
-chosen index that no plan uses is removed.
+decide everything (Kossmann et al. excluded Q2, Q17 and Q20 for this reason).
+Stops when the next index improves the workload by less than 0.5% or the 1000 MB
+budget (HypoPG size estimates) is used up.
 
 | Round | Index | HypoPG size |
 |---|---|---|
-| 1 | `lineitem (l_partkey, l_suppkey)` | 232.6 MB |
-| 2 | `orders (o_custkey)` | 41.5 MB |
+| 1 | `lineitem (l_partkey, l_shipmode, l_shipinstruct)` | 307.3 MB |
+| 2 | `orders (o_custkey, o_orderdate)` | 49.8 MB |
 | 3 | `partsupp (ps_suppkey)` | 22.1 MB |
-| 4 | `lineitem (l_shipdate)` | 132.9 MB |
-| 5 | `lineitem (l_suppkey)` | 166.1 MB |
-| 6 | `lineitem (l_shipmode, l_receiptdate)` | 174.5 MB |
+| 4 | `lineitem (l_orderkey, l_shipdate)` | 199.3 MB |
+| 5 | `lineitem (l_shipdate)` | 132.9 MB |
+| 6 | `lineitem (l_suppkey)` | 166.1 MB |
 | 7 | `orders (o_orderdate)` | 33.2 MB |
 
-Estimated result: average query cost 34.8% lower; total workload cost
-1,868,886,403 -> 2,480,556.
+Estimated result: average query cost 37.8% lower; total workload cost
+1,868,665,584 -> 2,540,451. Four of the seven are join + filter or multi-column indexes.
 
 ## Step 3b: measured validation (validate.py)
 
@@ -192,12 +190,12 @@ dropped and the next test runs without it.
 | Index | Decision | Query clearly slower without it |
 |---|---|---|
 | `orders (o_orderdate)` | drop | none |
-| `lineitem (l_shipmode, l_receiptdate)` | keep | q12 139 -> 298 ms |
 | `lineitem (l_suppkey)` | drop | none |
-| `lineitem (l_shipdate)` | keep | q06, q14 (69 -> 186 ms), q15, q21 |
-| `partsupp (ps_suppkey)` | keep | q02, q11 (43 -> 85 ms) |
-| `orders (o_custkey)` | keep | q22 32 -> 84 ms |
-| `lineitem (l_partkey, l_suppkey)` | keep | q08, q09, q19, q17 and q20 (time out) |
+| `lineitem (l_shipdate)` | keep | q06, q14 (68 -> 179 ms), q15 |
+| `lineitem (l_orderkey, l_shipdate)` | keep | q03 (134 -> 166 ms), q07 (150 -> 182 ms) |
+| `partsupp (ps_suppkey)` | keep | q02, q11 (40 -> 84 ms) |
+| `orders (o_custkey, o_orderdate)` | keep | q13 (568 -> 688 ms), q22 (34 -> 84 ms) |
+| `lineitem (l_partkey, l_shipmode, l_shipinstruct)` | keep | q08, q09, q19, q17 and q20 (time out) |
 
 Final set: 5 indexes (`output/final_recommendation.csv`).
 
@@ -205,54 +203,99 @@ Final set: 5 indexes (`output/final_recommendation.csv`).
 
 Each query: 1 warm-up run, then 3 timed runs (`EXPLAIN ANALYZE`, median kept),
 5-minute timeout, warm cache. Measured with only the primary keys, then after
-building the index set. Times in ms.
+building the final 5 indexes. Times in ms.
 
-| Query | Before | Greedy's 7 | Validated 5 | Speedup (5) |
-|---|---|---|---|---|
-| q01 | 1,044.1 | 1,075.2 | 1,089.9 | 0.96 |
-| q02 | 128.8 | 93.7 | 87.9 | 1.47 |
-| q03 | 173.5 | 164.9 | 165.0 | 1.05 |
-| q04 | 70.0 | 61.6 | 70.8 | 0.99 |
-| q05 | 105.9 | 148.4 | 138.0 | 0.77 |
-| q06 | 164.1 | 123.7 | 122.8 | 1.34 |
-| q07 | 168.3 | 456.1 | 180.4 | 0.93 |
-| q08 | 149.3 | 77.8 | 76.8 | 1.94 |
-| q09 | 731.3 | 538.8 | 520.6 | 1.40 |
-| q10 | 305.1 | 289.2 | 306.1 | 1.00 |
-| q11 | 82.2 | 38.8 | 40.6 | 2.02 |
-| q12 | 295.8 | 136.2 | 137.6 | 2.15 |
-| q13 | 598.8 | 584.5 | 655.1 | 0.91 |
-| q14 | 177.7 | 67.4 | 68.0 | 2.61 |
-| q15 | 185.5 | 125.5 | 124.0 | 1.50 |
-| q16 | 144.9 | 147.9 | 147.1 | 0.99 |
-| q17 | > 300,000 (timeout) | 613.8 | 674.6 | > 444 |
-| q18 | 2,715.4 | 2,584.0 | 2,656.8 | 1.02 |
-| q19 | 259.6 | 22.1 | 22.5 | 11.54 |
-| q20 | > 300,000 (timeout) | 63.6 | 60.3 | > 4,900 |
-| q21 | 325.9 | 330.9 | 327.2 | 1.00 |
-| q22 | 84.4 | 31.3 | 32.7 | 2.58 |
+| Query | Before | After | Speedup |
+|---|---|---|---|
+| q01 | 1,086.4 | 1,103.0 | 0.98 |
+| q02 | 131.1 | 87.7 | 1.49 |
+| q03 | 166.7 | 135.8 | 1.23 |
+| q04 | 70.8 | 76.2 | 0.93 |
+| q05 | 109.5 | 111.8 | 0.98 |
+| q06 | 168.1 | 122.8 | 1.37 |
+| q07 | 170.6 | 149.6 | 1.14 |
+| q08 | 150.1 | 78.4 | 1.91 |
+| q09 | 737.7 | 580.0 | 1.27 |
+| q10 | 300.7 | 304.2 | 0.99 |
+| q11 | 83.8 | 39.5 | 2.12 |
+| q12 | 301.5 | 298.6 | 1.01 |
+| q13 | 639.6 | 610.8 | 1.05 |
+| q14 | 177.1 | 68.5 | 2.59 |
+| q15 | 189.0 | 121.2 | 1.56 |
+| q16 | 146.2 | 147.0 | 0.99 |
+| q17 | > 300,000 (timeout) | 675.8 | > 443 |
+| q18 | 2,552.3 | 2,541.0 | 1.00 |
+| q19 | 250.1 | 15.3 | 16.35 |
+| q20 | > 300,000 (timeout) | 206.3 | > 1,450 |
+| q21 | 325.1 | 340.3 | 0.96 |
+| q22 | 83.8 | 33.7 | 2.49 |
 
-"Before" is from the final run; greedy's 7 were measured in an earlier run
-with nearly identical "before" times (e.g. q09 730.6 vs 731.3 ms).
-
-| | Greedy's 7 | Validated 5 |
-|---|---|---|
-| Faster (> 10%) / same / slower (> 10%) | 13 / 7 / 2 | 12 / 9 / 1 |
-| Index size on disk | 216 MB | 165 MB |
-| Whole workload (timeouts counted as 300 s) | > 608 s -> 7.8 s | > 608 s -> 7.7 s |
-
+- 13 queries faster (more than 10%), 9 about the same, **0 slower**.
+- Whole workload: more than 608 s -> 7.8 s (timeouts counted as 300 s).
 - q17 and q20 speedups are lower bounds (the "before" runs were stopped at 300 s).
-- Differences under about 10% are within run-to-run noise (q13's plan and
-  estimated cost are unchanged, so its 9% is noise).
-- q05 is still 30% slower: `orders (o_custkey)` slows it but makes q22 2.6x
-  faster, and validation keeps an index that clearly helps any query.
-- Dropping `orders (o_orderdate)` gave up q04's small gain (about 10 ms, below
-  the 20 ms threshold).
-- Estimated vs. real index size: HypoPG estimated 803 MB for greedy's 7; on disk
-  they take 216 MB. PostgreSQL 13+ deduplicates repeated keys in B-tree indexes,
-  which HypoPG's estimate does not model.
+- Differences under about 10% are within run-to-run noise.
+- The 5 indexes take 469 MB on disk (HypoPG estimated 711 MB for them).
 
-## Why Q7 got slower with greedy's set (analyze_regressions.py, test_fix.py)
+### Comparison with the first version (before the join + filter rule)
+
+The first version had 21 candidates. Its validated set was `lineitem (l_partkey, l_suppkey)`,
+`orders (o_custkey)`, `partsupp (ps_suppkey)`, `lineitem (l_shipdate)` and
+`lineitem (l_shipmode, l_receiptdate)` (results in the earlier commit; greedy's
+unvalidated 7 are still in `output/benchmark.csv`).
+
+| | First version (validated 5) | Final version (validated 5) |
+|---|---|---|
+| Candidates | 21 | 31 |
+| Faster / same / slower (> 10%) | 12 / 9 / 1 (q05) | 13 / 9 / **0** |
+| Q7 | 168 -> 180 ms | 171 -> 150 ms (1.14x faster) |
+| Q19 | 11.5x faster | 16.4x faster |
+| Q12 | 2.15x faster | no change |
+| Q20 | > 4,900x faster | > 1,450x faster |
+| Index size on disk | 165 MB | 469 MB |
+| Whole workload | > 608 s -> 7.7 s | > 608 s -> 7.8 s |
+
+The join + filter candidates removed the last regression and sped up Q3, Q7 and
+Q19, at the cost of 2.8x more storage. Q12 lost its gain because the 1000 MB budget
+is counted in HypoPG's (overestimated) sizes: after 7 picks there was no room for
+`lineitem (l_shipmode, l_receiptdate)`. Q20 is slower than in the first version
+because the chosen index starts with `l_partkey` but does not contain `l_suppkey`.
+
+## Experiments (experiments.py)
+
+Two greedy strategies, four storage budgets (HypoPG sizes), and a baseline that
+builds all 28 useful candidates. "benefit" is our greedy (largest improvement);
+"benefit/MB" picks the largest improvement per MB, as in Extend (Schlosser et al.).
+Each set was then built for real and all 22 queries were timed (60 s timeout,
+before validation). Baseline total: more than 608 s.
+
+| Strategy | Budget | Indexes | On disk | Est. avg cost lower | Measured total | Faster / slower | What-if EXPLAINs | Selection time |
+|---|---|---|---|---|---|---|---|---|
+| benefit | 100 MB | 2 | 50 MB | 10.9% | 127.5 s | 6 / 1 | 770 | 0.7 s |
+| benefit | 200 MB | 2 | 48 MB | 21.8% | 8.31 s | 8 / 0 | 946 | 0.9 s |
+| benefit | 500 MB | 4 | 260 MB | 28.6% | 8.36 s | 9 / 1 | 1,892 | 1.6 s |
+| benefit | 1000 MB | 7 | 521 MB | 37.8% | 8.18 s | 13 / 0 | 3,872 | 3.3 s |
+| benefit/MB | 100 MB | 3 | 28 MB | 11.2% | 128.0 s | 6 / 3 | 858 | 0.8 s |
+| benefit/MB | 200 MB | 3 | 58 MB | 15.2% | 127.7 s | 9 / 2 | 1,254 | 1.2 s |
+| benefit/MB | 500 MB | 5 | 111 MB | 30.9% | 7.79 s | 13 / 1 | 2,816 | 2.5 s |
+| benefit/MB | 1000 MB | 8 | 373 MB | 38.1% | 7.85 s | 15 / 1 | 4,488 | 3.9 s |
+| all candidates | none | 28 | 1,885 MB | 39.8% | 6.97 s | 15 / 1 | 22 | - |
+
+- **Small budgets miss the critical index.** At 100 MB (both strategies) and 200 MB
+  (benefit/MB), no `l_partkey` index fits, so Q17 and Q20 still hit the 60 s timeout
+  (about 120 s of the total). The estimate barely shows this, because each query
+  counts only 1/22 of the workload score.
+- **benefit/MB is the most storage-efficient once the budget is large enough:** at
+  500 MB it reaches 7.79 s with 111 MB on disk, faster than our greedy's 1000 MB set
+  (8.18 s, 521 MB). This matches Kossmann et al., who found Extend among the best
+  algorithms. At small budgets it prefers several cheap indexes and misses the big
+  one Q17 and Q20 need.
+- **Building every candidate is only slightly faster** (6.97 s) but needs 1.9 GB,
+  4-17x the storage of the greedy sets.
+- **Advisor cost is small for this workload:** 770-4,488 what-if EXPLAINs and under
+  4 s per greedy run (22 queries). The literature reports that optimizer calls
+  dominate tuning time on large workloads.
+
+## Why Q7 got slower in the first version (analyze_regressions.py, test_fix.py)
 
 Removing greedy's indexes one at a time showed a single cause per slowed query:
 `lineitem (l_suppkey)` for Q7 (169 -> 415 ms) and `orders (o_custkey)` for Q5.
@@ -275,25 +318,34 @@ removes it automatically. Plans: `output/plan_q07_before.txt`, `_after.txt`.
 
 - Read-only workload: index maintenance cost for INSERT/UPDATE/DELETE is not modeled.
 - Warm cache only; differences under about 10% are noise.
-- Candidates combine filter columns with filter columns, never a join column
-  with a filter column (e.g. `(l_suppkey, l_shipdate)`).
+- The storage budget uses HypoPG size estimates, which differ from real sizes
+  (first version: 803 MB estimated vs 216 MB on disk, likely B-tree deduplication),
+  so the budget can bind too early (Q12 in the final version).
 - Only plain B-tree indexes (no partial or covering indexes).
-- Validation keeps an index that helps one query even if it slows another (q05).
+- Validation keeps an index that helps one query even if it slows another.
+- Direct measurement in validation is practical for 22 queries but would not scale
+  to large workloads.
 - Thresholds (20% selectivity, 0.5% greedy gain, 1000 MB, 20% / 20 ms) are design choices.
 
-## Outputs of steps 2-4
+## Outputs
 
 | File | Contents |
 |---|---|
+| `output/workload_columns.csv` | query, table, column, clause, predicate, selectivity |
+| `output/baseline_costs.csv` | optimizer cost of each query with no extra indexes |
+| `output/join_groups.csv` | multi-column joins on one table |
+| `output/column_stats.csv` | rows, pages, distinct values, null fraction |
+| `output/candidates.csv` | candidate indexes, the queries they help, and the `CREATE INDEX` statement |
 | `output/cost_matrix.csv` | cost of every query with every candidate, and whether it was used |
 | `output/candidate_benefits.csv` | per candidate: size, queries helped, total saving |
 | `output/recommendation.csv` | greedy's 7 indexes |
 | `output/recommended_costs.csv` | per query: baseline cost and cost with greedy's set (HypoPG) |
 | `output/validation.csv` | keep/drop decision for each index and why |
 | `output/final_recommendation.csv` | the 5 indexes that passed validation |
-| `output/benchmark.csv` | before/after times with greedy's 7 |
-| `output/benchmark_final.csv` | before/after times with the validated 5 |
-| `output/regressions.txt`, `plan_q07_*.txt`, `plan_q05_*.txt` | slowed-query analysis and plans |
-| `output/fix_test.txt` | Q7 fix test |
+| `output/benchmark_final.csv` | before/after times with the final 5 |
+| `output/benchmark.csv` | first version: before/after times with greedy's 7 |
+| `output/experiments.csv` | strategies x budgets experiment |
+| `output/regressions.txt`, `plan_q07_*.txt`, `plan_q05_*.txt`, `fix_test.txt` | first-version Q7/Q5 analysis |
+| `output/overnight_log.txt` | full console output of the final run |
 
 `benchmark.py` and `run_all.py` leave the indexes in place; `reset_indexes.py` removes them.
