@@ -176,7 +176,7 @@ budget (HypoPG size estimates) is used up.
 | 7 | `orders (o_orderdate)` | 33.2 MB |
 
 Estimated result: average query cost 37.8% lower; total workload cost
-1,868,665,584 -> 2,540,451. Four of the seven are join + filter or multi-column indexes.
+1,868,665,584 -> 2,540,451. Three of the seven are multi-column (all three from the join + filter rule).
 
 ## Step 3b: measured validation (validate.py)
 
@@ -231,7 +231,7 @@ building the final 5 indexes. Times in ms.
 | q22 | 83.8 | 33.7 | 2.49 |
 
 - 13 queries faster (more than 10%), 9 about the same, **0 slower**.
-- Whole workload: more than 608 s -> 7.8 s (timeouts counted as 300 s).
+- Whole workload: more than 600 s -> 7.8 s (timeouts counted as 300 s).
 - q17 and q20 speedups are lower bounds (the "before" runs were stopped at 300 s).
 - Differences under about 10% are within run-to-run noise.
 - The 5 indexes take 469 MB on disk (HypoPG estimated 711 MB for them).
@@ -252,7 +252,7 @@ unvalidated 7 are still in `output/benchmark.csv`).
 | Q12 | 2.15x faster | no change |
 | Q20 | > 4,900x faster | > 1,450x faster |
 | Index size on disk | 165 MB | 469 MB |
-| Whole workload | > 608 s -> 7.7 s | > 608 s -> 7.8 s |
+| Whole workload | > 600 s -> 7.7 s | > 600 s -> 7.8 s |
 
 The join + filter candidates removed the last regression and sped up Q3, Q7 and
 Q19, at the cost of 2.8x more storage. Q12 lost its gain because the 1000 MB budget
@@ -266,7 +266,7 @@ Two greedy strategies, four storage budgets (HypoPG sizes), and a baseline that
 builds all 28 useful candidates. "benefit" is our greedy (largest improvement);
 "benefit/MB" picks the largest improvement per MB, as in Extend (Schlosser et al.).
 Each set was then built for real and all 22 queries were timed (60 s timeout,
-before validation). Baseline total: more than 608 s.
+before validation). Baseline total: more than 600 s.
 
 | Strategy | Budget | Indexes | On disk | Est. avg cost lower | Measured total | Faster / slower | What-if EXPLAINs | Selection time |
 |---|---|---|---|---|---|---|---|---|
