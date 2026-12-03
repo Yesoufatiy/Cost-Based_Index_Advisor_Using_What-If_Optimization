@@ -75,13 +75,13 @@ output/                 CSV and text files written by the scripts
 One command (resets to the baseline first):
 
 ```
-caffeinate -i python3 run_all.py                        # advisor + validation + benchmark, ~17 min
-caffeinate -i python3 run_all.py --demo --skip-advisor  # live demo, ~1.5 min
-caffeinate -i python3 experiments.py                    # extra experiments, ~25 min
-python3 reset_indexes.py                                # drop the advisor's indexes
+python3 run_all.py                        # advisor + validation + benchmark, ~17 min
+python3 run_all.py --demo --skip-advisor  # live demo, ~1.2 min
+python3 experiments.py                    # extra experiments, ~25 min
+python3 reset_indexes.py                  # drop the advisor's indexes
 ```
 
-`caffeinate -i` keeps a Mac awake. Or step by step:
+Or step by step:
 
 ```
 python3 reset_indexes.py
@@ -103,8 +103,7 @@ indexes as already existing.
 Runs `EXPLAIN (FORMAT JSON)` on every query and walks the plan tree. PostgreSQL's
 own parser does the SQL parsing, so we only read the plan. For each column it
 records how the column is used: filter (`=` or range), join, sort, or group.
-For filters it asks PostgreSQL for the estimated selectivity (matching rows
-divided by total rows).
+For filters it asks PostgreSQL for the estimated selectivity.
 
 Columns are ignored when a normal B+ tree index cannot help: `<>`, `LIKE`,
 `NOT LIKE`, columns inside functions or aggregates (e.g. `sum(l_quantity)` in
@@ -233,7 +232,6 @@ building the final 5 indexes. Times in ms.
 - 13 queries faster (more than 10%), 9 about the same, **0 slower**.
 - Whole workload: more than 600 s -> 7.8 s (timeouts counted as 300 s).
 - q17 and q20 speedups are lower bounds (the "before" runs were stopped at 300 s).
-- Differences under about 10% are within run-to-run noise.
 - The 5 indexes take 469 MB on disk (HypoPG estimated 711 MB for them).
 
 ### Comparison with the first version (before the join + filter rule)
@@ -290,7 +288,7 @@ before validation). Baseline total: more than 600 s.
   algorithms. At small budgets it prefers several cheap indexes and misses the big
   one Q17 and Q20 need.
 - **Building every candidate is only slightly faster** (6.97 s) but needs 1.9 GB,
-  4-17x the storage of the greedy sets.
+  4-39x the storage of the greedy sets that reach about 8 s (48-521 MB).
 - **Advisor cost is small for this workload:** 770-4,488 what-if EXPLAINs and under
   4 s per greedy run (22 queries). The literature reports that optimizer calls
   dominate tuning time on large workloads.
@@ -347,5 +345,3 @@ removes it automatically. Plans: `output/plan_q07_before.txt`, `_after.txt`.
 | `output/experiments.csv` | strategies x budgets experiment |
 | `output/regressions.txt`, `plan_q07_*.txt`, `plan_q05_*.txt`, `fix_test.txt` | first-version Q7/Q5 analysis |
 | `output/overnight_log.txt` | full console output of the final run |
-
-`benchmark.py` and `run_all.py` leave the indexes in place; `reset_indexes.py` removes them.
