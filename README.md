@@ -10,6 +10,19 @@ HypoPG hypothetical indexes to estimate which candidates lower the workload cost
 against measured run times (dropping indexes that don't actually help), and
 benchmarks the final set against the baseline.
 
+## Team contributions
+
+- **Aakash Negi** (workload loader and catalog lead): loading the 22 TPC-H queries into
+  the pipeline and extracting PostgreSQL catalog statistics (`pg_class`, `pg_stats`: table
+  cardinalities, distinct values, selectivity) used by candidate generation.
+- **Hemangi Vij** (algorithm and benchmark lead): candidate generation (plan analysis,
+  candidate rules, join + filter candidates), greedy selection under a storage budget,
+  measured validation, TPC-H benchmarking, the Q7 regression analysis and the
+  strategy/budget experiments.
+- **Yusuf Amer** (cost and what-if lead): PostgreSQL and HypoPG setup, the
+  hypothetical-index interface for capturing `EXPLAIN` plans, and the baseline vs.
+  hypothetical cost evaluation.
+
 ## Setup
 
 Tested on a MacBook Air (Apple M3, 16 GB) with Docker Desktop, PostgreSQL 16.15,
