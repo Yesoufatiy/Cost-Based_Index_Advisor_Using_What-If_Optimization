@@ -90,7 +90,7 @@ One command (resets to the baseline first):
 ```
 python3 run_all.py                        # advisor + validation + benchmark, ~17 min
 python3 run_all.py --demo --skip-advisor  # live demo, ~1.2 min
-python3 experiments.py                    # extra experiments, ~25 min
+python3 experiments.py                    # extra experiments, ~25 min (run after run_all.py)
 python3 reset_indexes.py                  # drop the advisor's indexes
 ```
 
@@ -273,6 +273,8 @@ because the chosen index starts with `l_partkey` but does not contain `l_suppkey
 
 ## Experiments (experiments.py)
 
+`experiments.py` reads the "before" times from `output/benchmark_final.csv`, which `run_all.py` (or `benchmark.py output/final_recommendation.csv`) writes. On a fresh setup, run `run_all.py` first.
+
 Two greedy strategies, four storage budgets (HypoPG sizes), and a baseline that
 builds all 28 useful candidates. "benefit" is our greedy (largest improvement);
 "benefit/MB" picks the largest improvement per MB, as in Extend (Schlosser et al.).
@@ -309,7 +311,7 @@ before validation). Baseline total: more than 600 s.
 ## Why Q7 got slower in the first version (analyze_regressions.py, test_fix.py)
 
 Removing greedy's indexes one at a time showed a single cause per slowed query:
-`lineitem (l_suppkey)` for Q7 (169 -> 415 ms) and `orders (o_custkey)` for Q5.
+`lineitem (l_suppkey)` for Q7 (415 ms with it, 184 ms without it) and `orders (o_custkey)` for Q5.
 With the `l_suppkey` index, the optimizer reached `lineitem` through `supplier`
 by index lookups instead of through `orders` by the primary key. `lineitem` is
 stored in `l_orderkey` order, so the primary-key path reads neighboring rows from
@@ -324,6 +326,8 @@ Replacing the index with `lineitem (l_suppkey, l_shipdate)` (date filter inside
 the index) cut Q7 from 410 to 210 ms; removing it entirely gave 184 ms, with no
 measurable loss for the other queries that join on `l_suppkey`. Validation
 removes it automatically. Plans: `output/plan_q07_before.txt`, `_after.txt`.
+
+The Q7 numbers in this README come from separate runs with different index sets, so they differ slightly: 172 -> 456 ms is the baseline vs. greedy's seven indexes (first version), 184 -> 415 ms is greedy's set without vs. with `lineitem (l_suppkey)`, and 168 -> 180 ms is the baseline vs. the first version's validated five. The slowdown from that one index was 2.3x to 2.6x depending on the configuration.
 
 ## Limitations
 
