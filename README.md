@@ -1,7 +1,7 @@
 # Cost-Based Index Advisor Using What-If Optimization
 
 CS 257 (Database Management Systems), San José State University
-Team: Hemangi Vij, Yusuf Amer, Aakash Negi
+Team: Aakash Negi, Hemangi Vij, Yusuf Amer
 
 Given a SQL workload, this tool recommends indexes. It finds the columns each
 query uses, turns them into candidate indexes, uses PostgreSQL's optimizer with
